@@ -1,0 +1,543 @@
+(() => {
+  'use strict';
+
+  const DATA = window.LS_DATA;
+  const STORE_KEY = 'leadership-work-v1';
+  const CHARS = {
+    refrem: { name: 'リフレム', img: 'https://ninin-cc.github.io/cq/img/rf.png' },
+    haruka: { name: 'ハルカ', img: 'https://ninin-cc.github.io/cq/img/hr.png' }
+  };
+
+  const defaultState = () => ({
+    schemaVersion: 3,
+    page: 0,
+    answers: {
+      groupFirst: '', directGroup: '', futures: [], futurePrimary: '',
+      values5: [], values2: [],
+      actions6: [], actions3: [], actionPrimary: '',
+      conflicts: [], groupFinal: '', firstStep: '', otherTexts: {}
+    }
+  });
+
+  let state = loadState();
+  const app = document.querySelector('#app');
+
+  function loadState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (!saved?.answers) return defaultState();
+      const restored = { ...defaultState(), ...saved, answers: { ...defaultState().answers, ...saved.answers } };
+      restored.answers.otherTexts = { ...(saved.answers.otherTexts || {}) };
+      const savedSchema = Number(saved.schemaVersion || 1);
+      if (savedSchema < 2) {
+        restored.answers.values2 = [];
+        if (restored.page === 8) restored.page = 7;
+        else if (restored.page >= 9) restored.page -= 1;
+        restored.schemaVersion = 2;
+      }
+      if (savedSchema < 3) {
+        if (restored.page >= 19) restored.page = 19;
+        delete restored.answers.confirmation;
+        restored.schemaVersion = 3;
+      }
+      ['groupFirst', 'groupFinal'].forEach(key => {
+        if (restored.answers[key] === '会社を越えたビジネス上のムレ') {
+          restored.answers[key] = '会社以外のビジネス上のムレ';
+        }
+      });
+      let returnPage = null;
+      if (restored.answers.groupFirst && !DATA.groups.includes(restored.answers.groupFirst)) {
+        restored.answers.groupFirst = '';
+        returnPage = 2;
+      }
+      if (restored.answers.groupFinal && !DATA.groups.includes(restored.answers.groupFinal)) {
+        restored.answers.groupFinal = '';
+        returnPage = returnPage ?? 17;
+      }
+      if (!Array.isArray(restored.answers.futures)) restored.answers.futures = [];
+      restored.answers.futures = restored.answers.futures.filter(value => DATA.futures.includes(value));
+      if (restored.answers.futurePrimary && !DATA.futures.includes(restored.answers.futurePrimary)) restored.answers.futurePrimary = '';
+      if (restored.answers.futures.length !== 3 && restored.page > 4) {
+        returnPage = returnPage === null ? 4 : Math.min(returnPage, 4);
+      }
+      if (!Array.isArray(restored.answers.values5)) restored.answers.values5 = [];
+      restored.answers.values5 = restored.answers.values5.filter(value => DATA.values.includes(value));
+      if (restored.answers.values5.length !== 5 && restored.page > 6) {
+        returnPage = returnPage === null ? 6 : Math.min(returnPage, 6);
+      }
+      if (!Array.isArray(restored.answers.values2)) restored.answers.values2 = [];
+      restored.answers.values2 = restored.answers.values2.filter(value => restored.answers.values5.includes(value));
+      if (restored.answers.values2.length !== 2 && restored.page > 7) {
+        returnPage = returnPage === null ? 7 : Math.min(returnPage, 7);
+      }
+      if (!Array.isArray(restored.answers.actions6)) restored.answers.actions6 = [];
+      restored.answers.actions6 = restored.answers.actions6.filter(value => DATA.actions.includes(value));
+      if (restored.answers.actions6.length !== 6 && restored.page > 8) {
+        returnPage = returnPage === null ? 8 : Math.min(returnPage, 8);
+      }
+      if (!Array.isArray(restored.answers.actions3)) restored.answers.actions3 = [];
+      restored.answers.actions3 = restored.answers.actions3.filter(value => restored.answers.actions6.includes(value));
+      if (restored.answers.actions3.length !== 3 && restored.page > 9) {
+        returnPage = returnPage === null ? 9 : Math.min(returnPage, 9);
+      }
+      if (restored.answers.actionPrimary && !restored.answers.actions3.includes(restored.answers.actionPrimary)) {
+        restored.answers.actionPrimary = '';
+      }
+      if (!restored.answers.actionPrimary && restored.page > 10) {
+        returnPage = returnPage === null ? 10 : Math.min(returnPage, 10);
+      }
+      if (returnPage !== null && restored.page > returnPage) restored.page = returnPage;
+      return restored;
+    } catch (_) { return defaultState(); }
+  }
+
+  function saveState() {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  }
+
+  function esc(value = '') {
+    return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+  }
+
+  function resolvedAnswer(key, value = state.answers[key]) {
+    if (value !== 'その他') return value || '';
+    const detail = String(state.answers.otherTexts?.[key] || '').trim();
+    return detail ? `その他（${detail}）` : 'その他';
+  }
+
+  function topbar(progress = 0, label = '') {
+    return `<header class="topbar">
+      <div class="brand">導きの杖</div>
+      <div class="progress-track" aria-label="進捗"><div class="progress-fill" style="width:${progress}%"></div></div>
+      <div class="step-count">${esc(label)}</div>
+    </header>`;
+  }
+
+  function dialogue(who, text) {
+    const c = CHARS[who];
+    const right = who === 'haruka';
+    return `<div class="dialogue${right ? ' right' : ''}">
+      <div class="portrait"><img src="${c.img}" alt="${c.name}" width="72" height="72"></div>
+      <div class="bubble"><span class="speaker">${c.name}</span><p>${esc(text)}</p></div>
+    </div>`;
+  }
+
+  function colorMarks() {
+    return '<div class="color-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
+  }
+
+  function welcomeDetails() {
+    return `<section class="welcome-details" aria-labelledby="details-title">
+      <div class="details-heading">
+        <span class="details-kicker">リフレムの講義録</span>
+        <h2 id="details-title">ムレとリーダーシップについて、<br>もう少し詳しく</h2>
+      </div>
+
+      <article class="lore-section">
+        <div class="lore-number">01</div>
+        <h3>人間はなぜムレをつくるのじゃろう？</h3>
+        <p>人間は、ずっと昔からムレをつくって生きてきたのじゃ。</p>
+        <p>仲間と一緒に食べ物を探し、危険から身を守り、困ったときには助け合う。</p>
+        <p>一人ではできぬことも、ムレをつくることで、できるようになるのじゃよ。</p>
+        <p>それは現代でも変わらんのじゃ。</p>
+        <p>会社、本部、部、課、チーム、プロジェクト。現代のビジネスにも、様々なムレが存在しておる。</p>
+      </article>
+
+      <article class="lore-section">
+        <div class="lore-number">02</div>
+        <h3>ムレをより良くするとは？</h3>
+        <p>さて、ムレにとって「より良い状態」とは、どんな状態なのじゃろうか？</p>
+        <p>昔の人間であれば、食べ物が十分に得られること、安全な場所が確保されること、仲間と助け合いながら生きていけることじゃった。</p>
+        <p>現代のビジネスに置き換えてみるとどうじゃろう。</p>
+        <ul>
+          <li>雇用が守られ、生活が安定すること。</li>
+          <li>心も身体も健康でいられること。</li>
+          <li>仲間同士で助け合えること。</li>
+          <li>より多くの成果を生み出し、収益が増えること。</li>
+          <li>一人ひとりが成長し、ムレとしてできることが増えていくこと。</li>
+        </ul>
+        <p>つまり、ムレが維持され、存続し、そして発展していくことじゃな。</p>
+        <p>このワークでは、それをムレにとっての「より良い状態」の基本として考えるのじゃ。</p>
+      </article>
+
+      <article class="lore-section">
+        <div class="lore-number">03</div>
+        <h3>ムレの中にもムレがある</h3>
+        <p>ところで、おぬしはいくつのムレに所属しておるかのぅ？</p>
+        <p>課というムレに所属しながら、部というムレにも、本部というムレにも、会社というムレにも所属しておる。</p>
+        <p>ムレの中にムレがあり、その中にもまたムレがあるのじゃ。</p>
+        <figure class="concept-figure hierarchy-figure" aria-label="会社の中に本部、本部の中に部、部の中に課がある入れ子構造。同じ人が複数の階層のムレに同時に所属している。">
+          <div class="hierarchy-layer company-layer"><span class="layer-name">会社</span>
+            <div class="hierarchy-layer hq-layer"><span class="layer-name">本部</span>
+              <div class="hierarchy-layer dept-layer"><span class="layer-name">部</span>
+                <div class="team-row">
+                  <div class="team-box active-team"><strong>A課</strong><span class="mini-people"><i></i><i></i><i></i><i></i></span></div>
+                  <div class="team-box"><strong>B課</strong><span class="mini-people"><i></i><i></i><i></i><i></i></span></div>
+                  <div class="team-box"><strong>C課</strong><span class="mini-people"><i></i><i></i><i></i><i></i></span></div>
+                </div>
+              </div>
+              <div class="other-dept">他の部</div>
+            </div>
+          </div>
+          <figcaption>同じ人が、複数の階層のムレに同時に所属しておる。</figcaption>
+        </figure>
+        <p>ここで、少し面白いことがあるぞ。課にとって良いことが、必ずしも部にとって良いこととは限らんのじゃ。</p>
+        <p>部を発展させるタメに、ある課を大きくすることもあれば、小さくすることもある。別の課と一つにしたり、その課の役割を終わらせたりすることもあるじゃろう。</p>
+        <p>どのムレのタメに考えるかによって、「より良い状態」は変わってくるのじゃよ。</p>
+        <p>もちろん、大きなムレを大切にする者が、小さなムレを大切にする者よりも優れているというわけではないぞ。</p>
+      </article>
+
+      <article class="lore-section">
+        <div class="lore-number">04</div>
+        <h3>ムレを導く様々な方法</h3>
+        <p>リーダーシップと聞くと、ムレの先頭に立ち、仲間を引っ張っていく姿を思い浮かべるかもしれんのぅ。</p>
+        <p>じゃが、ムレを導くのは、先頭に立つ者だけなのじゃろうか？</p>
+        <p>後ろから仲間の背中を押す者もおる。横に並んで、共に歩む者もおる。仲間が安心して歩けるように、道を整える者もおる。</p>
+        <p>まだ誰も知らぬ、新しい道を見つけてくる者もおる。仲間に知恵を授ける者も、疲れた仲間を支える者もおる。</p>
+        <figure class="concept-figure guidance-figure" aria-label="前、後ろ、横、内側という四つの位置からムレを導く方法。">
+          <div class="guidance-grid">
+            <div class="guidance-card"><h4>前から導く</h4><div class="guide-scene guide-front"><b class="flow-arrow">↑</b><i class="person leader"></i><i class="person m1"></i><i class="person m2"></i><i class="person m3"></i><i class="person m4"></i></div><span>方向を示す</span></div>
+            <div class="guidance-card"><h4>後ろから導く</h4><div class="guide-scene guide-back"><b class="flow-arrow">↑</b><i class="person leader"></i><i class="person m1"></i><i class="person m2"></i><i class="person m3"></i><i class="person m4"></i></div><span>背中を押す</span></div>
+            <div class="guidance-card"><h4>横から導く</h4><div class="guide-scene guide-side"><b class="flow-arrow">↑</b><i class="person leader"></i><i class="person m1"></i><i class="person m2"></i><i class="person m3"></i><i class="person m4"></i></div><span>共に歩む</span></div>
+            <div class="guidance-card"><h4>内側から導く</h4><div class="guide-scene guide-inside"><b class="flow-arrow">↑</b><i class="person leader"></i><i class="person m1"></i><i class="person m2"></i><i class="person m3"></i><i class="person m4"></i></div><span>ムレの中で働きかける</span></div>
+          </div>
+          <figcaption><i class="legend-leader"></i>働きかける人　<i class="legend-member"></i>ムレの仲間</figcaption>
+        </figure>
+        <p>どれも、ムレをより良い状態へと導く働きかけじゃ。</p>
+        <blockquote>リーダーシップとは、ムレの維持・存続・発展を目的として、そのムレをより良い状態へと導く働きかけである。</blockquote>
+        <p>リーダーシップを発揮するタメに、リーダーという役職に就く必要はないのじゃよ。</p>
+        <p>ムレのどこにおっても、リーダーシップを発揮することはできるのじゃ。</p>
+      </article>
+
+      <article class="lore-section">
+        <div class="lore-number">05</div>
+        <h3>おぬしは、どうしたいのじゃ？</h3>
+        <p>さて、おぬしが今、一番大切にしたいムレは何じゃろう？</p>
+        <p>そして、今おぬしが所属しているムレを、これからどうしたいのじゃろう？</p>
+        <p>何を守りたいのか。何を変えたいのか。何を生み出したいのか。そして、そのタメに、おぬし自身は何をしたいのか。</p>
+        <p>このワークでは、いくつかの選択を重ねながら、おぬし自身の意思を少しずつ明らかにしていくぞ。</p>
+        <p>難しい文章を書く必要はない。正解を探す必要もない。できるか、できないかということも、今は考えなくてよい。</p>
+        <p>大切なのは、おぬしがどうしたいのか、ということじゃ。</p>
+        <p>途中で気持ちが変わっても構わんぞ。選びながら、新しい自分の気持ちに気づくこともあるからのぅ。</p>
+        <p class="lore-closing">わしがおぬしのリーダーシップを決めるのではない。<br><strong>おぬし自身が、おぬしのリーダーシップを見つけるのじゃよ。</strong></p>
+      </article>
+    </section>`;
+  }
+
+  function renderWelcome() {
+    const hasProgress = state.page > 1;
+    app.innerHTML = `<main class="panel"><div class="content welcome">
+      <div class="welcome-hero">
+        ${colorMarks()}
+        <p class="eyebrow">- RIESM亭での語らい -</p>
+        <h1 class="hero-title"><span class="magic-title">『導きの杖』の魔法</span><span class="work-title">～リーダーシップワーク～</span></h1>
+        <p class="hero-copy">あなたは、どのムレを、どうしたいですか？</p>
+      </div>
+
+      <section class="quick-guide" aria-label="最初に知っておきたいこと">
+        <div class="definition-grid">
+          <article class="definition-card definition-mure">
+            <span class="definition-icon" aria-hidden="true">♟</span>
+            <h2>ムレとは？</h2>
+            <p>人間は、互いに助け合いながら生きるタメに、ムレをつくるのじゃ。</p>
+            <p>このワークでは、会社、本部、部、課、チームなど、ビジネスにおいて人が集まり、共に活動する集団を「ムレ」と呼ぶぞ。</p>
+          </article>
+          <article class="definition-card definition-leadership">
+            <span class="definition-icon" aria-hidden="true">⚑</span>
+            <h2>リーダーシップとは？</h2>
+            <p>ムレの維持・存続・発展を目的として、そのムレをより良い状態へと導く働きかけのことじゃ。</p>
+            <p>先頭に立つことだけではない。後ろから支えることも、横に並んで共に歩むことも、リーダーシップなのじゃよ。</p>
+          </article>
+        </div>
+        ${dialogue('refrem', 'さて、おぬしは、どのムレを、どうしたいのかのぅ？\n\nいくつかの問いに答えながら、おぬし自身のリーダーシップを見つけていこうではないか。\n\nもっと詳しく知りたい者のタメに、このページの下にも説明を書いておいたぞよ。')}
+      </section>
+
+      <div class="welcome-bottom">
+        <button class="primary" data-action="start">${hasProgress ? '続きから始める' : 'ワークを始める'}</button>
+        ${hasProgress ? '<button class="ghost" style="width:100%;margin-top:8px" data-action="restart">最初から始める</button>' : ''}
+        <p class="notice">これは能力や適性を評価する診断ではありません。<br>選択を通じて、今のあなたの意思を見つけるワークです。</p>
+      </div>
+
+      ${welcomeDetails()}
+    </div></main>`;
+  }
+
+  function renderIntro() {
+    app.innerHTML = `${topbar(2, 'PROLOGUE')}<main class="panel"><div class="content">
+      ${colorMarks()}
+      ${dialogue('refrem', 'よく来たな。ここはRIESM亭じゃ。今宵は、お主がどのムレのタメに、何を望むのか……心の奥にある意思を観てゆくぞい。')}
+      ${dialogue('haruka', '誰かが決めた「良いリーダー」にならなくて大丈夫です。できるかどうかより、まず「どうしたいか」。一緒にゆっくり見つけましょう！')}
+      <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next">はじめる</button></div>
+    </div></main>`;
+  }
+
+  const screens = [
+    { key: 'groupFirst', step: 1, type: 'single', title: 'あなたが今、一番大切にしたいムレは何ですか？', note: 'プライベートではなく、ビジネスにおいて考えてください。', options: () => DATA.groups, who: 'refrem', talk: 'ムレの大きさに優劣はないぞい。お主の心が今、どこへ向いておるか……直感で選んでみるのじゃ。' },
+    { key: 'directGroup', step: 1, type: 'single', title: 'あなたが今、直接所属している最小単位のムレは何ですか？', note: 'この回答は評価には使いません。これからの問いを考えるための足場にします。', options: () => DATA.directGroups, who: 'haruka', talk: '大切にしたいムレと、直接いるムレは同じとは限りません。違っていても大丈夫です。' },
+    { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: '今のムレを、これからどうしたいですか？', note: '気になるものを、必ず3つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、お主自身が望む未来を3つ選ぶのじゃ。' },
+    { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => state.answers.futures, who: 'haruka', talk: 'いくつも願いがあるからこそ、今の一番を選ぶことで輪郭が見えてきます。' },
+    { key: 'values5', step: 3, type: 'multi', min: 5, max: 5, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず5つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'すべてを同時に選ばないからこそ、今のあなたの優先順位が見えてきます。まずは5つ選んでくださいね。' },
+    { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ5つの中から、今のあなたが特に守り育てたい価値を2つ選びます。', options: () => state.answers.values5, who: 'refrem', talk: '一つに絞る必要はないぞい。今のお主にとって特に大切な二つを選ぶのじゃ。' },
+    { key: 'actions6', step: 4, type: 'multi', min: 6, max: 6, exact: true, title: 'そのタメに、あなた自身は何をしたいですか？', note: '現在の能力や役職にかかわらず、したい働きかけを必ず6つ選んでください。', options: () => DATA.actions, who: 'refrem', talk: '前に立つだけがリーダーシップではないぞ。支えることも、つなぐことも、変えることも……まずは行いたい働きかけを6つ選ぶのじゃ。' },
+    { key: 'actions3', step: 4, type: 'multi', min: 3, max: 3, exact: true, title: '特に行いたいことを、3つ選んでください。', note: '先ほどの選択から、あなたが力を注ぎたい働きかけを絞ります。', options: () => state.answers.actions6, who: 'haruka', talk: '「できること」ではなく「したいこと」に戻って選んでみましょう。' },
+    { key: 'actionPrimary', step: 4, type: 'single', title: '最も行いたい働きかけは、どれですか？', note: '今のあなたの意思に、最も近いものを一つ選びます。', options: () => state.answers.actions3, who: 'refrem', talk: 'これが、今のお主のリーダーシップの中心になるのじゃ。' }
+  ];
+
+  function pageMeta() {
+    if (state.page < 2 || state.page > 18) return null;
+    if (state.page <= 10) return screens[state.page - 2];
+    if (state.page <= 16) return { key: `conflict-${state.page - 11}`, step: 5, type: 'conflict', index: state.page - 11 };
+    if (state.page === 17) return { key: 'groupFinal', step: 6, type: 'single', title: '改めて、あなたが今、一番大切にしたいムレは何ですか？', note: `最初の回答は「${resolvedAnswer('groupFirst') || '未選択'}」でした。維持しても、変えてもかまいません。`, options: () => DATA.groups, who: 'haruka', talk: 'ここまで選んだ今、最初と同じ問いをもう一度。変化も、変わらなかったことも、どちらも大切な手がかりです。' };
+    if (state.page === 18) return { key: 'firstStep', step: 6, type: 'single', title: 'まず実施したい「最初の一歩」は何ですか？', note: '小さくても、具体的に動けるものを一つ選びます。', options: () => DATA.firstSteps, who: 'refrem', talk: '意思は、小さな一歩で現実につながるものじゃ。明日からできそうなものを選ぶのじゃぞ。' };
+    return null;
+  }
+
+  function getStep(stepNo) { return DATA.steps[stepNo - 1]; }
+  function progressForPage() { return Math.round(((state.page - 1) / 18) * 100); }
+
+  function renderQuestion(meta) {
+    const step = getStep(meta.step);
+    const options = meta.options();
+    const current = state.answers[meta.key];
+    const isMulti = meta.type === 'multi';
+    const count = isMulti ? current.length : (current ? 1 : 0);
+    const hasOther = options.includes('その他');
+    const otherSelected = hasOther && (isMulti ? current.includes('その他') : current === 'その他');
+    const otherValue = String(state.answers.otherTexts?.[meta.key] || '');
+    const selectionValid = isMulti ? (count >= meta.min && (!meta.exact || count === meta.max)) : Boolean(current);
+    const valid = selectionValid && (!otherSelected || Boolean(otherValue.trim()));
+    const choiceClass = isMulti ? 'choice multi' : 'choice';
+    const gridClass = options.length >= 9 ? ' three' : options.length >= 4 ? ' two' : '';
+    const optionHtml = options.map((option, index) => {
+      const selected = isMulti ? current.includes(option) : current === option;
+      return `<button class="${choiceClass}${selected ? ' selected' : ''}" data-choice="${index}" aria-pressed="${selected}">${esc(option)}</button>`;
+    }).join('');
+    const status = isMulti ? `<div class="selection-status">${count} 選択中 ／ ${meta.exact ? `${meta.max}つ選択` : `${meta.min}〜${meta.max}つ`}</div>` : '';
+    const nextLabel = meta.key === 'firstStep' ? '結果を見る' : '次へ';
+    const otherEntry = hasOther ? `<div class="other-entry" data-other-entry ${otherSelected ? '' : 'hidden'}>
+      <label for="other-${meta.key}">「その他」の内容を入力してください</label>
+      <input id="other-${meta.key}" type="text" data-other-input="${meta.key}" value="${esc(otherValue)}" maxlength="80" autocomplete="off" placeholder="具体的なムレを入力">
+    </div>` : '';
+
+    app.innerHTML = `${topbar(progressForPage(), `STEP ${String(meta.step).padStart(2,'0')} / 06`)}
+      <main class="panel" style="--accent:var(--${step.color})"><div class="content">
+        ${dialogue(meta.who, meta.talk)}
+        <div class="step-label">STEP ${String(meta.step).padStart(2,'0')}　${esc(step.title)}</div>
+        <h1 class="question-title">${esc(meta.title)}</h1>
+        <p class="question-note">${esc(meta.note)}</p>
+        <div class="choice-grid${gridClass}">${optionHtml}</div>
+        ${otherEntry}
+        ${status}
+        <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next" ${valid ? '' : 'disabled'}>${nextLabel}</button></div>
+      </div></main>`;
+  }
+
+  function renderConflict(index) {
+    const item = DATA.conflicts[index];
+    const step = getStep(5);
+    const current = state.answers.conflicts[index] || '';
+    app.innerHTML = `${topbar(progressForPage(), 'STEP 05 / 06')}
+      <main class="panel" style="--accent:var(--navy)"><div class="content">
+        ${dialogue(index % 2 ? 'haruka' : 'refrem', index === 0 ? 'ここからは、二つの大切なものがぶつかる場面じゃ。正解はないぞい。お主ならどうしたいかを選ぶのじゃ。' : 'さっきまでの答えと違って見えても、矛盾ではありません。物語の中で感じたことを大切にしてくださいね。')}
+        <div class="step-label">STEP 05　${step.title}　${index + 1} / ${DATA.conflicts.length}</div>
+        <h1 class="question-title">あなたなら、どうしたいですか？</h1>
+        <div class="scenario"><span class="scenario-title">${esc(item.title)}</span>${esc(item.text)}</div>
+        <div class="choice-grid two">${item.options.map((o,i) => `<button class="choice${current === o ? ' selected' : ''}" data-choice="${i}" aria-pressed="${current === o}">${esc(o)}</button>`).join('')}</div>
+        <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next" ${current ? '' : 'disabled'}>次へ</button></div>
+      </div></main>`;
+  }
+
+  function buildDeclaration() {
+    const a = state.answers;
+    const group = a.groupFinal ? resolvedAnswer('groupFinal') : resolvedAnswer('groupFirst');
+    const values = a.values2.join('、');
+    const actions = a.actions3.length ? a.actions3.join('、') : a.actionPrimary;
+    return `私は今、${group}を大切にしたい。\n\n現在所属するムレについては、${a.futurePrimary}と考えている。\n\n特に大切にしたいのは、${values}。\n\nそのタメに私は、${actions}を通じて、ムレに働きかけたい。`;
+  }
+
+  function buildCopyText() {
+    const a = state.answers;
+    const firstGroup = resolvedAnswer('groupFirst');
+    const finalGroup = resolvedAnswer('groupFinal');
+    const change = firstGroup === finalGroup ? '最初に選んだ意思を、改めて確認しました。' : `「${firstGroup}」から「${finalGroup}」へ、大切にしたいムレが変化しました。`;
+    const conflicts = DATA.conflicts.map((c,i) => `・${c.title}：${a.conflicts[i]}`).join('\n');
+    return `私のリーダーシップ\n\n${buildDeclaration()}\n\n【私が望む未来】\n${a.futurePrimary}\n\n【特に大切にしたい価値】\n${a.values2.join('、')}\n\n【最も行いたい働きかけ】\n${a.actionPrimary}\n\n【葛藤場面での選択】\n${conflicts}\n\n【私の最初の一歩】\n${a.firstStep}\n\n【ワークを通じた変化】\n${change}\n\nこれは能力や適性の評価ではなく、今の私の意思を見つめた記録です。`;
+  }
+
+  function renderResult() {
+    const a = state.answers;
+    const firstGroup = resolvedAnswer('groupFirst');
+    const finalGroup = resolvedAnswer('groupFinal');
+    const directGroup = resolvedAnswer('directGroup');
+    const changed = firstGroup !== finalGroup;
+    const conflictTags = DATA.conflicts.map((c,i) => `<span class="tag">${esc(c.title)}：${esc(a.conflicts[i])}</span>`).join('');
+    app.innerHTML = `${topbar(100, 'COMPLETE')}<main class="panel result">
+      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1><div class="declaration">${esc(buildDeclaration())}</div></section>
+      <section class="result-body">
+        ${dialogue('refrem', 'これは、お主を何かの型に決める答えではない。今のお主が選んだ、今のお主の意思じゃ。大切に持ち帰るのじゃぞ。')}
+        <div class="result-card"><h2>大切にしたいムレ</h2><p>直接所属するムレ：${esc(directGroup)}<br>最初：${esc(firstGroup)}<br>最後：${esc(finalGroup)}</p></div>
+        <div class="result-card"><h2>私が望む未来</h2><p>${esc(a.futurePrimary)}</p></div>
+        <div class="result-card"><h2>私が大切にしたい価値</h2><div class="tags">${a.values2.map(v => `<span class="tag">${esc(v)}</span>`).join('')}</div></div>
+        <div class="result-card"><h2>私が行いたい働きかけ</h2><div class="tags">${a.actions3.map(v => `<span class="tag">${esc(v)}</span>`).join('')}</div></div>
+        <div class="result-card"><h2>葛藤場面で選んだこと</h2><p style="margin-bottom:12px">一貫性や能力を評価するものではありません。場面ごとに、何を守ろうとしたかを振り返る材料です。</p><div class="tags">${conflictTags}</div></div>
+        <div class="result-card first-step"><h2>私の最初の一歩</h2><p>${esc(a.firstStep)}。</p></div>
+        <div class="result-card"><h2>ワークを通じた変化</h2><p>${changed ? `最初は「${esc(firstGroup)}」、最後は「${esc(finalGroup)}」を選びました。選択の変化は、意思が深まった手がかりです。` : `最初も最後も「${esc(finalGroup)}」を選びました。選択を重ねた上で、今の意思を再確認しました。`}</p></div>
+        <div class="result-actions"><button class="primary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div>
+        <div class="restart-area" style="text-align:center;margin-top:12px"><button class="ghost" data-action="review">回答を見直す</button><button class="ghost" data-action="restart">最初からやり直す</button></div>
+        <p class="closing">これは、あなたがどんなリーダーであるかを決めるものではありません。<br><br>あなたが今、どのムレのタメに、どんなリーダーシップを発揮したいのかを、あなた自身が見つけるためのワークです。<br><br>ムレをより良い状態にしたいと考え、そのタメに働きかけること。そこから、あなたのリーダーシップは始まります。</p>
+        <p class="copyright">企画・思想：ninin / RIESM</p>
+      </section>
+    </main>`;
+  }
+
+  function render() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (state.page === 0) return renderWelcome();
+    if (state.page === 1) return renderIntro();
+    if (state.page === 19) return renderResult();
+    const meta = pageMeta();
+    if (meta?.type === 'conflict') return renderConflict(meta.index);
+    if (meta) return renderQuestion(meta);
+    state.page = 0; saveState(); renderWelcome();
+  }
+
+  function clearDependent(key) {
+    const a = state.answers;
+    if (key === 'futures') a.futurePrimary = '';
+    if (key === 'values5') a.values2 = a.values2.filter(v => a.values5.includes(v));
+    if (key === 'actions6') { a.actions3 = a.actions3.filter(v => a.actions6.includes(v)); if (!a.actions3.includes(a.actionPrimary)) a.actionPrimary = ''; }
+    if (key === 'actions3' && !a.actions3.includes(a.actionPrimary)) a.actionPrimary = '';
+  }
+
+  function syncChoiceUi() {
+    let options = [];
+    let selectedValues = [];
+    let valid = false;
+    let meta = null;
+
+    if (state.page >= 11 && state.page <= 16) {
+      const conflictIndex = state.page - 11;
+      options = DATA.conflicts[conflictIndex].options;
+      selectedValues = [state.answers.conflicts[conflictIndex]].filter(Boolean);
+      valid = selectedValues.length === 1;
+    } else {
+      meta = pageMeta();
+      options = meta.options();
+      const current = state.answers[meta.key];
+      selectedValues = meta.type === 'multi' ? current : [current].filter(Boolean);
+      valid = meta.type === 'multi'
+        ? selectedValues.length >= meta.min && (!meta.exact || selectedValues.length === meta.max)
+        : selectedValues.length === 1;
+      if (selectedValues.includes('その他') && !String(state.answers.otherTexts?.[meta.key] || '').trim()) {
+        valid = false;
+      }
+    }
+
+    app.querySelectorAll('[data-choice]').forEach((choice, index) => {
+      const selected = selectedValues.includes(options[index]);
+      choice.classList.toggle('selected', selected);
+      choice.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+
+    const otherEntry = app.querySelector('[data-other-entry]');
+    if (otherEntry && meta) {
+      const shouldShow = selectedValues.includes('その他');
+      const wasHidden = otherEntry.hidden;
+      otherEntry.hidden = !shouldShow;
+      if (shouldShow && wasHidden) requestAnimationFrame(() => otherEntry.querySelector('input')?.focus());
+    }
+
+    const nextButton = app.querySelector('[data-action="next"]');
+    if (nextButton) {
+      nextButton.disabled = !valid;
+    }
+
+    const status = app.querySelector('.selection-status');
+    if (status && meta?.type === 'multi') {
+      const rule = meta.exact ? `${meta.max}つ選択` : `${meta.min}〜${meta.max}つ`;
+      status.textContent = `${selectedValues.length} 選択中 ／ ${rule}`;
+    }
+  }
+
+  function selectChoice(index) {
+    if (state.page >= 11 && state.page <= 16) {
+      const conflictIndex = state.page - 11;
+      state.answers.conflicts[conflictIndex] = DATA.conflicts[conflictIndex].options[index];
+    } else {
+      const meta = pageMeta();
+      const option = meta.options()[index];
+      if (meta.type === 'multi') {
+        const list = state.answers[meta.key];
+        const exists = list.includes(option);
+        if (exists) state.answers[meta.key] = list.filter(v => v !== option);
+        else if (list.length < meta.max) state.answers[meta.key] = [...list, option];
+        else return showToast(`${meta.max}つまで選べます`);
+      } else state.answers[meta.key] = option;
+      clearDependent(meta.key);
+    }
+    saveState();
+    syncChoiceUi();
+  }
+
+  function next() {
+    if (state.page === 0) state.page = state.page > 1 ? state.page : 1;
+    else state.page = Math.min(19, state.page + 1);
+    saveState(); render();
+  }
+
+  function back() {
+    state.page = Math.max(0, state.page - 1);
+    saveState(); render();
+  }
+
+  function restart() {
+    if (!confirm('保存された回答を消して、最初から始めますか？')) return;
+    state = defaultState();
+    localStorage.removeItem(STORE_KEY);
+    render();
+  }
+
+  async function copyResult() {
+    try {
+      await navigator.clipboard.writeText(buildCopyText());
+      showToast('結果をコピーしました');
+    } catch (_) {
+      const area = document.createElement('textarea');
+      area.value = buildCopyText(); document.body.appendChild(area); area.select();
+      document.execCommand('copy'); area.remove(); showToast('結果をコピーしました');
+    }
+  }
+
+  function showToast(message) {
+    document.querySelector('.toast')?.remove();
+    const node = document.createElement('div'); node.className = 'toast'; node.textContent = message;
+    document.body.appendChild(node); setTimeout(() => node.remove(), 2300);
+  }
+
+  app.addEventListener('input', event => {
+    const input = event.target.closest('[data-other-input]');
+    if (!input) return;
+    state.answers.otherTexts[input.dataset.otherInput] = input.value;
+    saveState();
+    syncChoiceUi();
+  });
+
+  app.addEventListener('click', event => {
+    const choice = event.target.closest('[data-choice]');
+    if (choice) return selectChoice(Number(choice.dataset.choice));
+    const button = event.target.closest('[data-action]');
+    if (!button || button.disabled) return;
+    const action = button.dataset.action;
+    if (action === 'start') {
+      if (state.page <= 1) state.page = 1;
+      saveState(); render();
+    } else if (action === 'next') next();
+    else if (action === 'back') back();
+    else if (action === 'restart') restart();
+    else if (action === 'review') { state.page = 2; saveState(); render(); }
+    else if (action === 'copy') copyResult();
+    else if (action === 'print') window.print();
+  });
+
+  render();
+})();
