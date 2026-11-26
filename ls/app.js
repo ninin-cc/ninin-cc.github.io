@@ -250,7 +250,7 @@
       </div>
 
       <section class="quick-guide" aria-label="最初に知っておきたいこと">
-        ${dialogue('refrem', 'さて、おぬしは、どの『ムレ』を、『どうしたい』のかのぅ？\n\nその答えは、誰かが外から与えるものではない。すでにおぬしの中にある「内なる羅針盤」が知っておるのじゃ。')}
+        ${dialogue('refrem', 'さて…\n\nおぬしは、どの『ムレ』を、『どうしたい』のかのぅ？\nその答えは、誰かが外から与えるものではない。すでにおぬしの中にある「内なる羅針盤」が知っておるのじゃ。')}
         <div class="definition-grid">
           <article class="definition-card definition-mure">
             <span class="definition-icon" aria-hidden="true">♟</span>
