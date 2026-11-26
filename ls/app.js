@@ -9,8 +9,10 @@
   };
 
   const defaultState = () => ({
-    schemaVersion: 3,
+    schemaVersion: 4,
     page: 0,
+    resumePage: null,
+    lorePage: null,
     answers: {
       groupFirst: '', directGroup: '', futures: [], futurePrimary: '',
       values5: [], values2: [],
@@ -27,6 +29,7 @@
       const saved = JSON.parse(localStorage.getItem(STORE_KEY));
       if (!saved?.answers) return defaultState();
       const restored = { ...defaultState(), ...saved, answers: { ...defaultState().answers, ...saved.answers } };
+      restored.page = Number(saved.page === 0 && saved.resumePage ? saved.resumePage : saved.page) || 0;
       restored.answers.otherTexts = { ...(saved.answers.otherTexts || {}) };
       const savedSchema = Number(saved.schemaVersion || 1);
       if (savedSchema < 2) {
@@ -40,6 +43,7 @@
         delete restored.answers.confirmation;
         restored.schemaVersion = 3;
       }
+      if (savedSchema < 4) restored.schemaVersion = 4;
       ['groupFirst', 'groupFinal'].forEach(key => {
         if (restored.answers[key] === '会社を越えたビジネス上のムレ') {
           restored.answers[key] = '会社以外のビジネス上のムレ';
@@ -87,11 +91,14 @@
         returnPage = returnPage === null ? 10 : Math.min(returnPage, 10);
       }
       if (returnPage !== null && restored.page > returnPage) restored.page = returnPage;
+      if (restored.page > 0) restored.resumePage = restored.page;
+      restored.page = 0;
       return restored;
     } catch (_) { return defaultState(); }
   }
 
   function saveState() {
+    if (state.page > 0) state.resumePage = state.page;
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
   }
 
@@ -107,7 +114,8 @@
 
   function topbar(progress = 0, label = '') {
     return `<header class="topbar">
-      <div class="brand">導きの杖</div>
+      <button class="top-reset" data-action="go-top" type="button">最初からやり直す</button>
+      <div class="brand">内なる羅針盤</div>
       <div class="progress-track" aria-label="進捗"><div class="progress-fill" style="width:${progress}%"></div></div>
       <div class="step-count">${esc(label)}</div>
     </header>`;
@@ -129,8 +137,14 @@
   function welcomeDetails() {
     return `<section class="welcome-details" aria-labelledby="details-title">
       <div class="details-heading">
-        <span class="details-kicker">リフレムの講義録</span>
-        <h2 id="details-title">ムレとリーダーシップについて、<br>もう少し詳しく</h2>
+        <div class="lore-narrator" aria-label="語り手 リフレム">
+          <img src="${CHARS.refrem.img}" alt="リフレム" width="78" height="78">
+          <span>リフレム</span>
+        </div>
+        <div class="details-title-copy">
+          <h2 id="details-title">ムレとリーダーシップについて</h2>
+        </div>
+        <span class="lore-heading-balance" aria-hidden="true"></span>
       </div>
 
       <article class="lore-section">
@@ -225,47 +239,64 @@
   }
 
   function renderWelcome() {
-    const hasProgress = state.page > 1;
+    const hasProgress = Number(state.resumePage) > 0;
     app.innerHTML = `<main class="panel"><div class="content welcome">
       <div class="welcome-hero">
-        ${colorMarks()}
-        <p class="eyebrow">- RIESM亭での語らい -</p>
-        <h1 class="hero-title"><span class="magic-title">『導きの杖』の魔法</span><span class="work-title">～リーダーシップワーク～</span></h1>
-        <p class="hero-copy">あなたは、どのムレを、どうしたいですか？</p>
+        <div class="welcome-hero-copy">
+          ${colorMarks()}
+          <p class="eyebrow">- RIESM亭での語らい -</p>
+          <h1 class="hero-title"><span class="magic-title">『内なる羅針盤』の魔法</span><span class="work-title">～リーダーシップの彩りを探ろう～</span></h1>
+        </div>
       </div>
 
       <section class="quick-guide" aria-label="最初に知っておきたいこと">
+        ${dialogue('refrem', 'さて、おぬしは、どの『ムレ』を、『どうしたい』のかのぅ？\n\nその答えは、誰かが外から与えるものではない。すでにおぬしの中にある「内なる羅針盤」が知っておるのじゃ。')}
         <div class="definition-grid">
           <article class="definition-card definition-mure">
             <span class="definition-icon" aria-hidden="true">♟</span>
-            <h2>ムレとは？</h2>
+            <h2>『ムレ』とは？</h2>
             <p>人間は、互いに助け合いながら生きるタメに、ムレをつくるのじゃ。</p>
             <p>このワークでは、会社、本部、部、課、チームなど、ビジネスにおいて人が集まり、共に活動する集団を「ムレ」と呼ぶぞ。</p>
           </article>
           <article class="definition-card definition-leadership">
             <span class="definition-icon" aria-hidden="true">⚑</span>
-            <h2>リーダーシップとは？</h2>
+            <h2>『リーダーシップ』とは？</h2>
             <p>ムレの維持・存続・発展を目的として、そのムレをより良い状態へと導く働きかけのことじゃ。</p>
-            <p>先頭に立つことだけではない。後ろから支えることも、横に並んで共に歩むことも、リーダーシップなのじゃよ。</p>
+            <p>つまり、先頭に立つことだけではない。後ろから支えることも、並んで共に歩むこと、内側から働きかける事もリーダーシップなのじゃよ。</p>
           </article>
         </div>
-        ${dialogue('refrem', 'さて、おぬしは、どのムレを、どうしたいのかのぅ？\n\nいくつかの問いに答えながら、おぬし自身のリーダーシップを見つけていこうではないか。\n\nもっと詳しく知りたい者のタメに、このページの下にも説明を書いておいたぞよ。')}
       </section>
 
       <div class="welcome-bottom">
-        <button class="primary" data-action="start">${hasProgress ? '続きから始める' : 'ワークを始める'}</button>
-        ${hasProgress ? '<button class="ghost" style="width:100%;margin-top:8px" data-action="restart">最初から始める</button>' : ''}
+        <button class="primary" data-action="start">はじめる</button>
+        ${hasProgress ? '<button class="ghost welcome-restart" data-action="resume">続きから始める</button>' : ''}
+        <button class="skip-guide" data-action="skip-guide">二度目なので説明なしで始める</button>
         <p class="notice">これは能力や適性を評価する診断ではありません。<br>選択を通じて、今のあなたの意思を見つけるワークです。</p>
       </div>
-
-      ${welcomeDetails()}
     </div></main>`;
+  }
+
+  function renderLore() {
+    const index = Math.max(0, Math.min(4, Number(state.lorePage) || 0));
+    state.lorePage = index;
+    app.innerHTML = `${topbar(0, `説明 ${index + 1} / 05`)}<main class="panel lore-reader"><div class="content">
+      ${welcomeDetails()}
+      <div class="lore-pager" aria-label="説明ページ">
+        <div class="lore-dots" aria-hidden="true">${Array.from({ length: 5 }, (_, i) => `<i class="${i === index ? 'active' : ''}"></i>`).join('')}</div>
+        <div class="nav-row">
+          <button class="ghost" data-action="lore-back">${index === 0 ? 'TOPへ戻る' : '前の説明'}</button>
+          <button class="primary" data-action="${index === 4 ? 'lore-finish' : 'lore-next'}">${index === 4 ? 'ワークを始める' : '次の説明'}</button>
+        </div>
+        <button class="skip-guide" data-action="lore-finish">説明を省略して始める</button>
+      </div>
+    </div></main>`;
+    app.querySelectorAll('.lore-section').forEach((section, i) => { section.hidden = i !== index; });
   }
 
   function renderIntro() {
     app.innerHTML = `${topbar(2, 'PROLOGUE')}<main class="panel"><div class="content">
       ${colorMarks()}
-      ${dialogue('refrem', 'よく来たな。ここはRIESM亭じゃ。今宵は、お主がどのムレのタメに、何を望むのか……心の奥にある意思を観てゆくぞい。')}
+      ${dialogue('refrem', 'ほっほっほ。\n誰しも、心の中に一つの羅針盤を持っておるのじゃ。\n\nじゃが、その羅針盤は北を指すものではない。\n\nおぬしが何を大切にしたいのか。\nどのムレを、どうしたいのか。\nそして、そのタメに何をしたいのか。\n\nおぬし自身の意思を指し示す羅針盤なのじゃよ。\n今日は、その羅針盤を一緒にのぞいてみようかのぅ。')}
       ${dialogue('haruka', '誰かが決めた「良いリーダー」にならなくて大丈夫です。できるかどうかより、まず「どうしたいか」。一緒にゆっくり見つけましょう！')}
       <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next">はじめる</button></div>
     </div></main>`;
@@ -392,6 +423,7 @@
 
   function render() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (state.lorePage !== null) return renderLore();
     if (state.page === 0) return renderWelcome();
     if (state.page === 1) return renderIntro();
     if (state.page === 19) return renderResult();
@@ -497,6 +529,38 @@
     render();
   }
 
+  function goTop() {
+    if (state.page > 0) state.resumePage = state.page;
+    state.page = 0;
+    state.lorePage = null;
+    saveState();
+    render();
+  }
+
+  function startOver() {
+    if (!confirm('保存された回答を消して、最初から始めますか？')) return;
+    state = defaultState();
+    state.page = 1;
+    saveState();
+    render();
+  }
+
+  function beginFresh(withGuide) {
+    if (Number(state.resumePage) > 0 && !confirm('保存された回答を消して、最初から始めますか？')) return;
+    state = defaultState();
+    if (withGuide) state.lorePage = 0;
+    else state.page = 1;
+    saveState();
+    render();
+  }
+
+  function finishLore() {
+    state.lorePage = null;
+    state.page = 1;
+    saveState();
+    render();
+  }
+
   async function copyResult() {
     try {
       await navigator.clipboard.writeText(buildCopyText());
@@ -528,10 +592,20 @@
     const button = event.target.closest('[data-action]');
     if (!button || button.disabled) return;
     const action = button.dataset.action;
-    if (action === 'start') {
-      if (state.page <= 1) state.page = 1;
+    if (action === 'start') beginFresh(true);
+    else if (action === 'skip-guide') beginFresh(false);
+    else if (action === 'resume') {
+      state.page = Math.max(1, Math.min(19, Number(state.resumePage) || 1));
       saveState(); render();
-    } else if (action === 'next') next();
+    } else if (action === 'start-over') startOver();
+    else if (action === 'go-top') goTop();
+    else if (action === 'lore-next') { state.lorePage = Math.min(4, state.lorePage + 1); saveState(); render(); }
+    else if (action === 'lore-back') {
+      if (state.lorePage === 0) goTop();
+      else { state.lorePage -= 1; saveState(); render(); }
+    }
+    else if (action === 'lore-finish') finishLore();
+    else if (action === 'next') next();
     else if (action === 'back') back();
     else if (action === 'restart') restart();
     else if (action === 'review') { state.page = 2; saveState(); render(); }
