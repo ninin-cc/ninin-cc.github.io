@@ -160,6 +160,7 @@
       <article class="lore-section">
         <div class="lore-number">02</div>
         <h3>ムレをより良くするとは？</h3>
+        <p>RIESM™では、『リーダーシップ』とは『ムレ』をより良くするもの、と定義しておるのじゃが……。</p>
         <p>さて、ムレにとって「より良い状態」とは、どんな状態なのじゃろうか？</p>
         <p>昔の人間であれば、食べ物が十分に得られること、安全な場所が確保されること、仲間と助け合いながら生きていけることじゃった。</p>
         <p>現代のビジネスに置き換えてみるとどうじゃろう。</p>
@@ -178,8 +179,9 @@
         <div class="lore-number">03</div>
         <h3>ムレの中にもムレがある</h3>
         <p>ところで、おぬしはいくつのムレに所属しておるかのぅ？</p>
-        <p>課というムレに所属しながら、部というムレにも、本部というムレにも、会社というムレにも所属しておる。</p>
-        <p>ムレの中にムレがあり、その中にもまたムレがあるのじゃ。</p>
+        <p>例えば……こういうこともあるのぉ。</p>
+        <p>課というムレに所属しながら、部というムレにも、本部というムレにも、会社というムレにも所属する。</p>
+        <p>そうじゃ。ムレの中にムレがあり、その中にもまたムレがあるのじゃ。</p>
         <figure class="concept-figure hierarchy-figure" aria-label="会社の中に本部、本部の中に部、部の中に課がある入れ子構造。同じ人が複数の階層のムレに同時に所属している。">
           <div class="hierarchy-layer company-layer"><span class="layer-name">会社</span>
             <div class="hierarchy-layer hq-layer"><span class="layer-name">本部</span>
@@ -204,6 +206,7 @@
       <article class="lore-section">
         <div class="lore-number">04</div>
         <h3>ムレを導く様々な方法</h3>
+        <p>さて…。</p>
         <p>リーダーシップと聞くと、ムレの先頭に立ち、仲間を引っ張っていく姿を思い浮かべるかもしれんのぅ。</p>
         <p>じゃが、ムレを導くのは、先頭に立つ者だけなのじゃろうか？</p>
         <p>後ろから仲間の背中を押す者もおる。横に並んで、共に歩む者もおる。仲間が安心して歩けるように、道を整える者もおる。</p>
@@ -403,7 +406,7 @@
     const changed = firstGroup !== finalGroup;
     const conflictTags = DATA.conflicts.map((c,i) => `<span class="tag">${esc(c.title)}：${esc(a.conflicts[i])}</span>`).join('');
     app.innerHTML = `${topbar(100, 'COMPLETE')}<main class="panel result">
-      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1><div class="declaration">${esc(buildDeclaration())}</div></section>
+      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1><div class="declaration">${esc(buildDeclaration())}</div><div class="result-actions"><button class="primary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div></section>
       <section class="result-body">
         ${dialogue('refrem', 'これは、お主を何かの型に決める答えではない。今のお主が選んだ、今のお主の意思じゃ。大切に持ち帰るのじゃぞ。')}
         <div class="result-card"><h2>大切にしたいムレ</h2><p>直接所属するムレ：${esc(directGroup)}<br>最初：${esc(firstGroup)}<br>最後：${esc(finalGroup)}</p></div>
@@ -413,7 +416,6 @@
         <div class="result-card"><h2>葛藤場面で選んだこと</h2><p style="margin-bottom:12px">一貫性や能力を評価するものではありません。場面ごとに、何を守ろうとしたかを振り返る材料です。</p><div class="tags">${conflictTags}</div></div>
         <div class="result-card first-step"><h2>私の最初の一歩</h2><p>${esc(a.firstStep)}。</p></div>
         <div class="result-card"><h2>ワークを通じた変化</h2><p>${changed ? `最初は「${esc(firstGroup)}」、最後は「${esc(finalGroup)}」を選びました。選択の変化は、意思が深まった手がかりです。` : `最初も最後も「${esc(finalGroup)}」を選びました。選択を重ねた上で、今の意思を再確認しました。`}</p></div>
-        <div class="result-actions"><button class="primary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div>
         <div class="restart-area" style="text-align:center;margin-top:12px"><button class="ghost" data-action="review">回答を見直す</button><button class="ghost" data-action="restart">最初からやり直す</button></div>
         <p class="closing">これは、あなたがどんなリーダーであるかを決めるものではありません。<br><br>あなたが今、どのムレのタメに、どんなリーダーシップを発揮したいのかを、あなた自身が見つけるためのワークです。<br><br>ムレをより良い状態にしたいと考え、そのタメに働きかけること。そこから、あなたのリーダーシップは始まります。</p>
         <p class="copyright">企画・思想：ninin / RIESM</p>

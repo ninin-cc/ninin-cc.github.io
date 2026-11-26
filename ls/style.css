@@ -273,7 +273,7 @@ button:focus-visible { outline: 3px solid var(--sky); outline-offset: 4px; }
 .ghost { min-height: 44px; padding: 8px 12px; border: 1px solid transparent; background: transparent; color: #bcb2a3; font-family: "DotGothic16", sans-serif; }
 .ghost:hover { color: #ffe49d; border-color: rgba(230,194,128,.35); background: rgba(0,0,0,.3); }
 
-.dialogue { display: grid; grid-template-columns: 82px 1fr; gap: 12px; align-items: end; margin: 6px 0 30px; }
+.dialogue { display: grid; grid-template-columns: 82px 1fr; gap: 12px; align-items: start; margin: 6px 0 30px; }
 .dialogue.right { grid-template-columns: 1fr 82px; }
 .portrait { position: relative; width: 82px; height: 82px; border: 2px solid #fff8df; border-radius: 7px; overflow: hidden; background: linear-gradient(#9c5c26, #35180c); box-shadow: 0 8px 20px rgba(0,0,0,.48), 0 0 13px rgba(242,139,50,.2); }
 .dialogue.right .portrait { grid-column: 2; background: linear-gradient(#943d60, #321429); box-shadow: 0 8px 20px rgba(0,0,0,.48), 0 0 13px rgba(232,132,165,.2); }
