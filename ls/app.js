@@ -9,7 +9,7 @@
   };
 
   const defaultState = () => ({
-    schemaVersion: 4,
+    schemaVersion: 5,
     page: 0,
     resumePage: null,
     lorePage: null,
@@ -44,6 +44,7 @@
         restored.schemaVersion = 3;
       }
       if (savedSchema < 4) restored.schemaVersion = 4;
+      if (savedSchema < 5) restored.schemaVersion = 5;
       ['groupFirst', 'groupFinal'].forEach(key => {
         if (restored.answers[key] === '会社を越えたビジネス上のムレ') {
           restored.answers[key] = '会社以外のビジネス上のムレ';
@@ -57,6 +58,10 @@
       if (restored.answers.groupFinal && !DATA.groups.includes(restored.answers.groupFinal)) {
         restored.answers.groupFinal = '';
         returnPage = returnPage ?? 17;
+      }
+      if (restored.answers.directGroup && !DATA.directGroups.includes(restored.answers.directGroup)) {
+        restored.answers.directGroup = '';
+        returnPage = returnPage === null ? 3 : Math.min(returnPage, 3);
       }
       if (!Array.isArray(restored.answers.futures)) restored.answers.futures = [];
       restored.answers.futures = restored.answers.futures.filter(value => DATA.futures.includes(value));
@@ -160,7 +165,7 @@
       <article class="lore-section">
         <div class="lore-number">02</div>
         <h3>ムレをより良くするとは？</h3>
-        <p>RIESM™では、『リーダーシップ』とは『ムレ』をより良くするもの、と定義しておるのじゃが……。</p>
+        <p>RIESM<span class="tm-mark" aria-hidden="true">™</span>では、『リーダーシップ』とは『ムレ』をより良くするもの、と定義しておるのじゃが……。</p>
         <p>さて、ムレにとって「より良い状態」とは、どんな状態なのじゃろうか？</p>
         <p>昔の人間であれば、食べ物が十分に得られること、安全な場所が確保されること、仲間と助け合いながら生きていけることじゃった。</p>
         <p>現代のビジネスに置き換えてみるとどうじゃろう。</p>
@@ -306,15 +311,24 @@
   }
 
   const screens = [
-    { key: 'groupFirst', step: 1, type: 'single', title: 'あなたが今、一番大切にしたいムレは何ですか？', note: 'プライベートではなく、ビジネスにおいて考えてください。', options: () => DATA.groups, who: 'refrem', talk: 'ムレの大きさに優劣はないぞい。お主の心が今、どこへ向いておるか……直感で選んでみるのじゃ。' },
+    { key: 'groupFirst', step: 1, type: 'single', title: 'あなたが今、一番大切にしたいムレは何ですか？', note: 'プライベートではなく、ビジネスにおいて考えてください。', options: () => DATA.groups, who: 'refrem', talk: 'ムレの大きさに優劣はないぞい。おぬしの心が今、どこへ向いておるか……直感で選んでみるのじゃ。' },
     { key: 'directGroup', step: 1, type: 'single', title: 'あなたが今、直接所属している最小単位のムレは何ですか？', note: 'この回答は評価には使いません。これからの問いを考えるための足場にします。', options: () => DATA.directGroups, who: 'haruka', talk: '大切にしたいムレと、直接いるムレは同じとは限りません。違っていても大丈夫です。' },
-    { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: '今のムレを、これからどうしたいですか？', note: '気になるものを、必ず3つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、お主自身が望む未来を3つ選ぶのじゃ。' },
+    { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: '今のムレを、これからどうしたいですか？', note: '気になるものを、必ず3つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を3つ選ぶのじゃ。' },
     { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => state.answers.futures, who: 'haruka', talk: 'いくつも願いがあるからこそ、今の一番を選ぶことで輪郭が見えてきます。' },
     { key: 'values5', step: 3, type: 'multi', min: 5, max: 5, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず5つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'すべてを同時に選ばないからこそ、今のあなたの優先順位が見えてきます。まずは5つ選んでくださいね。' },
-    { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ5つの中から、今のあなたが特に守り育てたい価値を2つ選びます。', options: () => state.answers.values5, who: 'refrem', talk: '一つに絞る必要はないぞい。今のお主にとって特に大切な二つを選ぶのじゃ。' },
+    { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ5つの中から、今のあなたが特に守り育てたい価値を2つ選びます。', options: () => state.answers.values5, who: 'refrem', talk: '一つに絞る必要はないぞい。今のおぬしにとって特に大切な二つを選ぶのじゃ。' },
     { key: 'actions6', step: 4, type: 'multi', min: 6, max: 6, exact: true, title: 'そのタメに、あなた自身は何をしたいですか？', note: '現在の能力や役職にかかわらず、したい働きかけを必ず6つ選んでください。', options: () => DATA.actions, who: 'refrem', talk: '前に立つだけがリーダーシップではないぞ。支えることも、つなぐことも、変えることも……まずは行いたい働きかけを6つ選ぶのじゃ。' },
     { key: 'actions3', step: 4, type: 'multi', min: 3, max: 3, exact: true, title: '特に行いたいことを、3つ選んでください。', note: '先ほどの選択から、あなたが力を注ぎたい働きかけを絞ります。', options: () => state.answers.actions6, who: 'haruka', talk: '「できること」ではなく「したいこと」に戻って選んでみましょう。' },
-    { key: 'actionPrimary', step: 4, type: 'single', title: '最も行いたい働きかけは、どれですか？', note: '今のあなたの意思に、最も近いものを一つ選びます。', options: () => state.answers.actions3, who: 'refrem', talk: 'これが、今のお主のリーダーシップの中心になるのじゃ。' }
+    { key: 'actionPrimary', step: 4, type: 'single', title: '最も行いたい働きかけは、どれですか？', note: '今のあなたの意思に、最も近いものを一つ選びます。', options: () => state.answers.actions3, who: 'refrem', talk: 'これが、今のおぬしのリーダーシップの中心になるのじゃ。' }
+  ];
+
+  const conflictTalks = [
+    { who: 'refrem', text: 'ここからは、二つの大切なものがぶつかる場面じゃ。正解は一つではないぞ。おぬしならどうしたいか、選んでみるのじゃ。' },
+    { who: 'haruka', text: 'どちらかを大切にすると、もう一方も気になりますよね。今のあなたが、まず何を守りたいかを考えてみましょう。' },
+    { who: 'refrem', text: '先ほどまでの答えと違って見えても、矛盾ではないぞい。この場面で心がどちらへ動くか、よく見つめてみるのじゃ。' },
+    { who: 'haruka', text: '目の前の成果と、その先の未来。どちらも大切だからこそ迷います。今のあなたが選びたい道を考えてみてください。' },
+    { who: 'refrem', text: 'ルールを守ることも、新しい可能性を育てることも、ムレのタメになる。何を大切にするか、おぬしの心に尋ねてみるのじゃ。' },
+    { who: 'haruka', text: '自分の意思と、仲間の意思。どちらかだけを正解にせず、今のあなたが取りたい行動を選んでくださいね。' }
   ];
 
   function pageMeta() {
@@ -341,7 +355,8 @@
     const selectionValid = isMulti ? (count >= meta.min && (!meta.exact || count === meta.max)) : Boolean(current);
     const valid = selectionValid && (!otherSelected || Boolean(otherValue.trim()));
     const choiceClass = isMulti ? 'choice multi' : 'choice';
-    const gridClass = options.length >= 9 ? ' three' : options.length >= 4 ? ' two' : '';
+    const groupQuestion = ['groupFirst', 'directGroup', 'groupFinal'].includes(meta.key);
+    const gridClass = groupQuestion ? ' two' : options.length >= 9 ? ' three' : options.length >= 4 ? ' two' : '';
     const optionHtml = options.map((option, index) => {
       const selected = isMulti ? current.includes(option) : current === option;
       return `<button class="${choiceClass}${selected ? ' selected' : ''}" data-choice="${index}" aria-pressed="${selected}">${esc(option)}</button>`;
@@ -370,9 +385,10 @@
     const item = DATA.conflicts[index];
     const step = getStep(5);
     const current = state.answers.conflicts[index] || '';
+    const guide = conflictTalks[index];
     app.innerHTML = `${topbar(progressForPage(), 'STEP 05 / 06')}
       <main class="panel" style="--accent:var(--navy)"><div class="content">
-        ${dialogue(index % 2 ? 'haruka' : 'refrem', index === 0 ? 'ここからは、二つの大切なものがぶつかる場面じゃ。正解はないぞい。お主ならどうしたいかを選ぶのじゃ。' : 'さっきまでの答えと違って見えても、矛盾ではありません。物語の中で感じたことを大切にしてくださいね。')}
+        ${dialogue(guide.who, guide.text)}
         <div class="step-label">STEP 05　${step.title}　${index + 1} / ${DATA.conflicts.length}</div>
         <h1 class="question-title">あなたなら、どうしたいですか？</h1>
         <div class="scenario"><span class="scenario-title">${esc(item.title)}</span>${esc(item.text)}</div>
@@ -408,13 +424,22 @@
     app.innerHTML = `${topbar(100, 'COMPLETE')}<main class="panel result">
       <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1><div class="declaration">${esc(buildDeclaration())}</div><div class="result-actions"><button class="primary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div></section>
       <section class="result-body">
-        ${dialogue('refrem', 'これは、お主を何かの型に決める答えではない。今のお主が選んだ、今のお主の意思じゃ。大切に持ち帰るのじゃぞ。')}
-        <div class="result-card"><h2>大切にしたいムレ</h2><p>直接所属するムレ：${esc(directGroup)}<br>最初：${esc(firstGroup)}<br>最後：${esc(finalGroup)}</p></div>
-        <div class="result-card"><h2>私が望む未来</h2><p>${esc(a.futurePrimary)}</p></div>
+        <div class="result-reflection">
+          ${dialogue('refrem', `ほっほっほ。\n\nそなたのリーダーシップの彩りが見えてきたようじゃな。\nじゃが、忘れてはならぬことがあるぞ。\n\n世の中には、そなたとは正反対のリーダーシップを発揮する者もおるのじゃ。そなたとは異なる未来を望む者。異なる価値を大切にする者。異なる方法でムレに働きかける者もおるじゃろう。\n\nさて、ここで最後の問いじゃ。`)}
+          <section class="final-reflection-card" aria-labelledby="final-reflection-title">
+            <span class="final-reflection-label">最後の問い</span>
+            <h2 id="final-reflection-title">そなたとは正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？</h2>
+            <p>この問いには、選択肢を用意しておらぬ。</p>
+            <p>そなた自身で、ゆっくり考えてみておくれ。</p>
+          </section>
+        </div>
+        ${dialogue('refrem', 'これは、おぬしを何かの型に決める答えではない。今のおぬしが選んだ、今のおぬしの意思じゃ。大切に持ち帰るのじゃぞ。')}
+        <div class="result-card first-step"><h2>私の最初の一歩</h2><p>${esc(a.firstStep)}。</p></div>
+        <div class="result-card"><h2>葛藤場面で選んだこと</h2><p style="margin-bottom:12px">一貫性や能力を評価するものではありません。場面ごとに、何を守ろうとしたかを振り返る材料です。</p><div class="tags">${conflictTags}</div></div>
         <div class="result-card"><h2>私が大切にしたい価値</h2><div class="tags">${a.values2.map(v => `<span class="tag">${esc(v)}</span>`).join('')}</div></div>
         <div class="result-card"><h2>私が行いたい働きかけ</h2><div class="tags">${a.actions3.map(v => `<span class="tag">${esc(v)}</span>`).join('')}</div></div>
-        <div class="result-card"><h2>葛藤場面で選んだこと</h2><p style="margin-bottom:12px">一貫性や能力を評価するものではありません。場面ごとに、何を守ろうとしたかを振り返る材料です。</p><div class="tags">${conflictTags}</div></div>
-        <div class="result-card first-step"><h2>私の最初の一歩</h2><p>${esc(a.firstStep)}。</p></div>
+        <div class="result-card"><h2>私が望む未来</h2><p>${esc(a.futurePrimary)}</p></div>
+        <div class="result-card"><h2>大切にしたいムレ</h2><p>直接所属するムレ：${esc(directGroup)}<br>最初：${esc(firstGroup)}<br>最後：${esc(finalGroup)}</p></div>
         <div class="result-card"><h2>ワークを通じた変化</h2><p>${changed ? `最初は「${esc(firstGroup)}」、最後は「${esc(finalGroup)}」を選びました。選択の変化は、意思が深まった手がかりです。` : `最初も最後も「${esc(finalGroup)}」を選びました。選択を重ねた上で、今の意思を再確認しました。`}</p></div>
         <div class="restart-area" style="text-align:center;margin-top:12px"><button class="ghost" data-action="review">回答を見直す</button><button class="ghost" data-action="restart">最初からやり直す</button></div>
         <p class="closing">これは、あなたがどんなリーダーであるかを決めるものではありません。<br><br>あなたが今、どのムレのタメに、どんなリーダーシップを発揮したいのかを、あなた自身が見つけるためのワークです。<br><br>ムレをより良い状態にしたいと考え、そのタメに働きかけること。そこから、あなたのリーダーシップは始まります。</p>

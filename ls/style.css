@@ -41,6 +41,7 @@ body::before {
 }
 button { font: inherit; }
 button:focus-visible { outline: 3px solid var(--sky); outline-offset: 4px; }
+.tm-mark { position: relative; top: -.32em; margin-left: .04em; font-family: Arial, "Helvetica Neue", sans-serif; font-size: .68em; line-height: 0; letter-spacing: 0; }
 .ambient { position: fixed; z-index: -1; border-radius: 50%; filter: blur(35px); pointer-events: none; }
 .ambient-a { width: 16rem; height: 16rem; left: -8rem; top: 20%; background: rgba(242,139,50,.13); }
 .ambient-b { width: 18rem; height: 18rem; right: -9rem; bottom: 5%; background: rgba(114,200,231,.11); }
@@ -346,6 +347,14 @@ button:focus-visible { outline: 3px solid var(--sky); outline-offset: 4px; }
 .first-step { border-color: #cf8137; box-shadow: inset 0 0 24px rgba(242,139,50,.16), 0 0 15px rgba(242,139,50,.15); }
 .first-step h2 { color: #8d4416; }
 .first-step p { font-family: "Yomogi", "Noto Sans JP", sans-serif; font-size: 1.12rem; font-weight: 700; }
+.result-reflection { margin: 0 0 34px; padding: 0 0 30px; border-bottom: 1px solid rgba(230,194,128,.35); }
+.result-reflection .dialogue { margin-bottom: 20px; }
+.final-reflection-card { position: relative; overflow: hidden; padding: 28px 24px 24px; border: 2px solid #d3a64e; border-radius: 7px; background: linear-gradient(145deg, rgba(13,29,43,.96), rgba(8,8,9,.97)); box-shadow: inset 0 0 26px rgba(114,200,231,.08), 0 8px 22px rgba(0,0,0,.38); text-align: center; }
+.final-reflection-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 5px; background: linear-gradient(90deg, var(--orange) 0 25%, var(--navy) 25% 50%, var(--pink) 50% 75%, var(--sky) 75%); }
+.final-reflection-label { display: inline-block; margin-bottom: 15px; color: #ffe49d; font-family: "DotGothic16", sans-serif; font-size: .78rem; letter-spacing: .16em; }
+.final-reflection-card h2 { margin: 0; color: #fff8df; font-family: "DotGothic16", sans-serif; font-size: clamp(1.05rem, 3.6vw, 1.35rem); line-height: 1.9; text-shadow: 2px 2px #000; }
+.final-reflection-card p { margin: 18px 0 0; color: #d6cabb; font-family: "Yomogi", "Noto Sans JP", sans-serif; font-size: .95rem; font-weight: 600; line-height: 1.8; }
+.final-reflection-card p + p { margin-top: 5px; }
 .result-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 24px; }
 .result-actions .primary, .result-actions .secondary { width: 100%; }
 .closing { margin: 32px 3px 0; padding: 25px 20px; border: 1px solid #795d39; border-radius: 5px; background: rgba(0,0,0,.62); color: #d5c6b1; font-family: "DotGothic16", sans-serif; font-size: .86rem; line-height: 1.95; text-shadow: 1px 1px #000; }
@@ -392,6 +401,8 @@ button:focus-visible { outline: 3px solid var(--sky); outline-offset: 4px; }
   .result-actions { grid-template-columns: 1fr; }
   .result-head { padding-left: 20px; padding-right: 20px; }
   .result-body { padding-left: 16px; padding-right: 16px; }
+  .final-reflection-card { padding: 25px 17px 21px; }
+  .final-reflection-card h2 { font-size: 1rem; line-height: 1.85; }
   .definition-card { padding-left: 18px; padding-right: 16px; }
   .details-heading { grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 5px; }
   .lore-narrator { width: 52px; height: 52px; }
