@@ -10,12 +10,13 @@
   const FINAL_REFLECTION_QUESTION = 'そなたとは正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？';
 
   const defaultState = () => ({
-    schemaVersion: 5,
+    schemaVersion: 6,
     page: 0,
     resumePage: null,
     lorePage: null,
     theoryOpen: false,
     workshopOpen: false,
+    migrationNotice: '',
     answers: {
       groupFirst: '', directGroup: '', futures: [], futurePrimary: '',
       values5: [], values2: [],
@@ -36,6 +37,7 @@
       restored.page = Number(saved.page === 0 && saved.resumePage ? saved.resumePage : saved.page) || 0;
       restored.answers.otherTexts = { ...(saved.answers.otherTexts || {}) };
       const savedSchema = Number(saved.schemaVersion || 1);
+      let returnPage = null;
       if (savedSchema < 2) {
         restored.answers.values2 = [];
         if (restored.page === 8) restored.page = 7;
@@ -49,12 +51,29 @@
       }
       if (savedSchema < 4) restored.schemaVersion = 4;
       if (savedSchema < 5) restored.schemaVersion = 5;
+      if (savedSchema < 6) {
+        const hasOldScoredAnswers = [
+          restored.answers.values5, restored.answers.values2, restored.answers.actions6,
+          restored.answers.actions3, restored.answers.conflicts
+        ].some(value => Array.isArray(value) && value.length) || restored.answers.actionPrimary || restored.answers.firstStep;
+        if (hasOldScoredAnswers) {
+          restored.answers.values5 = [];
+          restored.answers.values2 = [];
+          restored.answers.actions6 = [];
+          restored.answers.actions3 = [];
+          restored.answers.actionPrimary = '';
+          restored.answers.conflicts = [];
+          restored.answers.firstStep = '';
+          returnPage = 6;
+          restored.migrationNotice = '彩り算出をVer.0.2へ更新しました。以前の回答へ誤った配点を適用しないため、続きから始める場合はSTEP03「価値を選ぶ」から再回答してください。';
+        }
+        restored.schemaVersion = 6;
+      }
       ['groupFirst', 'groupFinal'].forEach(key => {
         if (restored.answers[key] === '会社を越えたビジネス上のムレ') {
           restored.answers[key] = '会社以外のビジネス上のムレ';
         }
       });
-      let returnPage = null;
       if (restored.answers.groupFirst && !DATA.groups.includes(restored.answers.groupFirst)) {
         restored.answers.groupFirst = '';
         returnPage = 2;
@@ -340,6 +359,7 @@
       </section>
 
       <div class="welcome-bottom">
+        ${state.migrationNotice ? `<p class="migration-notice" role="status">${esc(state.migrationNotice)}</p>` : ''}
         <button class="primary" data-action="start">はじめる</button>
         ${hasProgress ? '<button class="ghost welcome-restart" data-action="resume">続きから始める</button>' : ''}
         <button class="skip-guide" data-action="skip-guide">二度目なので説明なしで始める</button>
@@ -399,7 +419,7 @@
     { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => state.answers.futures, who: 'haruka', talk: 'いくつも願いがあるからこそ、今の一番を選ぶことで輪郭が見えてきます。' },
     { key: 'values5', step: 3, type: 'multi', min: 5, max: 5, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず5つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'すべてを同時に選ばないからこそ、今のあなたの優先順位が見えてきます。まずは5つ選んでくださいね。' },
     { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ5つの中から、今のあなたが特に守り育てたい価値を2つ選びます。', options: () => state.answers.values5, who: 'refrem', talk: '一つに絞る必要はないぞい。今のおぬしにとって特に大切な二つを選ぶのじゃ。' },
-    { key: 'actions6', step: 4, type: 'multi', min: 6, max: 6, exact: true, title: 'そのタメに、あなた自身は何をしたいですか？', note: '現在の能力や役職にかかわらず、したい働きかけを必ず6つ選んでください。', options: () => DATA.actions, who: 'refrem', talk: '前に立つだけがリーダーシップではないぞ。支えることも、つなぐことも、変えることも……まずは行いたい働きかけを6つ選ぶのじゃ。' },
+    { key: 'actions6', step: 4, type: 'multi', min: 6, max: 6, exact: true, title: 'そのタメに、あなた自身は何をしたいですか？', note: '現在の能力や役職にかかわらず、したい働きかけを必ず6つ選んでください。', options: () => DATA.actions, who: 'refrem', talk: '前に立つだけがリーダーシップではないぞ。可能性を生み出すことも、根拠と計画を整えることも、人を支えることも、環境を整備することも……まずは行いたい働きかけを6つ選ぶのじゃ。' },
     { key: 'actions3', step: 4, type: 'multi', min: 3, max: 3, exact: true, title: '特に行いたいことを、3つ選んでください。', note: '先ほどの選択から、あなたが力を注ぎたい働きかけを絞ります。', options: () => state.answers.actions6, who: 'haruka', talk: '「できること」ではなく「したいこと」に戻って選んでみましょう。' },
     { key: 'actionPrimary', step: 4, type: 'single', title: '最も行いたい働きかけは、どれですか？', note: '今のあなたの意思に、最も近いものを一つ選びます。', options: () => state.answers.actions3, who: 'refrem', talk: 'これが、今のおぬしのリーダーシップの中心になるのじゃ。' }
   ];
@@ -501,10 +521,10 @@
     const colors = window.LS_COLORS;
     const rounded = colors.roundedScores(result.scores);
     const descriptions = {
-      W: '可能性を広げる',
-      K: 'ムレの基盤を強くする',
-      N: '仲間を育み、支える',
-      A: 'ムレと環境をつなぎ、調整する'
+      W: '可能性を生み出す',
+      K: '計画と根拠を整える',
+      N: '人を育み、支える',
+      A: '環境を整え、整備する'
     };
     const bars = colors.MODES.map(mode => {
       const score = result.scores[mode];
@@ -520,7 +540,7 @@
       <p class="colors-intro">今回選んだ未来・価値・働きかけ・葛藤場面での判断・最初の一歩に、4つの彩りがどのように含まれているかを表しています。</p>
       <div class="color-score-list">${bars}</div>
       ${dialogue('refrem', comment)}
-      <p class="colors-disclaimer">この彩りは、今回のワークで選択された回答に含まれるRIESM<span class="tm-mark" aria-hidden="true">™</span>の4モードの要素を、独自の配点ルールに基づいて可視化したものです。性格や能力、適性、フロントモードを測定するものではありません。</p>
+      <p class="colors-disclaimer">この彩りは、今回のワークで選択された回答に含まれるRIESM<span class="tm-mark" aria-hidden="true">™</span>の4モードの要素を、RIESM独自の概念に基づく試験的な配点ルールで可視化したものです。性格や能力、適性、フロントモードを測定するものではありません。</p>
       <p class="colors-model">試験的スコアリングモデル：Scoring Model Ver.${esc(result.version)}</p>
     </section>`;
   }
@@ -774,6 +794,7 @@
     else if (action === 'theory-close') { state.theoryOpen = false; state.page = 0; saveState(); render(); }
     else if (action === 'resume') {
       state.page = Math.max(1, Math.min(19, Number(state.resumePage) || 1));
+      state.migrationNotice = '';
       saveState(); render();
     } else if (action === 'start-over') startOver();
     else if (action === 'go-top') goTop();

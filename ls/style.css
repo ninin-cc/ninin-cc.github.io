@@ -180,6 +180,7 @@ button:focus-visible { outline: 3px solid var(--orange); outline-offset: 4px; }
 .workshop-button { display: block; width: 100%; margin-top: 11px; padding: 12px 14px; border: 1px solid rgba(242,139,50,.68); border-radius: 5px; background: rgba(91,45,15,.68); color: #ffe8ce; font-family: "DotGothic16", sans-serif; font-size: .88rem; cursor: pointer; }
 .workshop-button:hover, .workshop-button:focus-visible { border-color: #ffb167; color: #fff; background: rgba(119,57,17,.86); }
 .notice { margin: 18px 0 0; color: #c5b9a7; font-size: .78rem; line-height: 1.75; text-shadow: 1px 1px #000; }
+.migration-notice { margin: 0 0 15px; padding: 13px 15px; border: 1px solid rgba(242,139,50,.58); border-left: 5px solid var(--orange); border-radius: 5px; background: rgba(91,45,15,.52); color: #ffe8ce; font-size: .82rem; line-height: 1.75; text-align: left; }
 
 .quick-guide { margin-top: 38px; text-align: left; }
 .definition-grid { display: grid; gap: 15px; margin-bottom: 0; }
@@ -419,6 +420,7 @@ button:focus-visible { outline: 3px solid var(--orange); outline-offset: 4px; }
 .theory-toc a:hover, .theory-toc a:focus-visible { color: #9a4d18; text-decoration-color: currentColor; }
 .theory-section { scroll-margin-top: 18px; padding: 30px 34px 26px; border-top: 1px solid rgba(92,61,31,.23); }
 .theory-section h2 { margin: 0 0 10px; color: #4e2f16; font-size: 1.28rem; line-height: 1.55; }
+.theory-section h3 { margin: 25px 0 8px; color: #5b3518; font-size: 1.08rem; line-height: 1.55; }
 .theory-section p { margin: 13px 0 0; }
 .theory-related { display: inline-block; margin: 0 0 10px !important; padding: 5px 9px; border-left: 4px solid #b35f22; background: rgba(242,139,50,.09); color: #8c3f10; font-size: .88rem; font-weight: 700; line-height: 1.6; }
 .theory-section ul { margin: 14px 0 4px; padding: 14px 18px 14px 38px; border: 1px solid rgba(92,61,31,.22); background: rgba(255,255,255,.25); }

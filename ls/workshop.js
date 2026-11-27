@@ -48,10 +48,10 @@ window.LS_WORKSHOP_HTML = `
     <div class="workshop-timeline">
       <div><time>00〜10分</time><strong>導入</strong><span>リーダーシップとは何か</span></div>
       <div><time>10〜25分</time><strong>個人ワーク</strong><span>アプリを実施</span></div>
-      <div><time>25〜40分</time><strong>グループワーク①</strong><span>自分のリーダーシップを語る</span></div>
+      <div><time>25〜40分</time><strong>グループワーク①</strong><span>私のリーダーシップの彩り</span></div>
       <div><time>40〜45分</time><strong>休憩</strong><span>5分</span></div>
-      <div><time>45〜60分</time><strong>グループワーク②</strong><span>正反対のリーダーシップと出会う</span></div>
-      <div><time>60〜75分</time><strong>グループワーク③</strong><span>異なるリーダーシップを生かす</span></div>
+      <div><time>45〜60分</time><strong>グループワーク②</strong><span>同じ場面、異なる選択</span></div>
+      <div><time>60〜75分</time><strong>グループワーク③</strong><span>彩りを組み合わせる</span></div>
       <div><time>75〜85分</time><strong>個人ワーク</strong><span>自分の最初の一歩を考える</span></div>
       <div><time>85〜90分</time><strong>クロージング</strong><span>気づきを共有する</span></div>
     </div>
@@ -86,7 +86,7 @@ window.LS_WORKSHOP_HTML = `
     </article>
 
     <article class="workshop-step">
-      <header><span>STEP 03</span><h3>グループワーク①：自分のリーダーシップを語る</h3><time>15分</time></header>
+      <header><span>STEP 03</span><h3>グループワーク①：私のリーダーシップの彩り</h3><time>15分</time></header>
       <p><strong>テーマ：</strong>私の内なる羅針盤は、どこを指していたか？</p>
       <p>3〜4名のグループで、一人3分程度を目安に語ります。</p>
       <h4>語る内容</h4>
@@ -104,6 +104,13 @@ window.LS_WORKSHOP_HTML = `
         <li>その価値を選んだ背景には、どんな経験がありますか？</li>
         <li>その働きかけができたら、どんな未来になりそうですか？</li>
       </ul>
+      <div class="riesm-modes" aria-label="RIESMの4つの彩り">
+        <div class="wonder"><strong>ワンダー</strong><span>可能性を生み出す</span></div>
+        <div class="keeper"><strong>キーパー</strong><span>計画と根拠を整える</span></div>
+        <div class="nurturer"><strong>ナーチャー</strong><span>人を育み、支える</span></div>
+        <div class="adapter"><strong>アダプター</strong><span>環境を整え、整備する</span></div>
+      </div>
+      <p class="mode-note">彩りは本人のタイプやフロントモードを判定するものではありません。今回、本人が発揮したいと選んだリーダーシップに含まれる働きかけを表します。</p>
     </article>
 
     <article class="workshop-step workshop-break">
@@ -111,19 +118,20 @@ window.LS_WORKSHOP_HTML = `
     </article>
 
     <article class="workshop-step workshop-core">
-      <header><span>STEP 05</span><h3>グループワーク②：正反対のリーダーシップ</h3><time>15分</time></header>
+      <header><span>STEP 05</span><h3>グループワーク②：同じ場面、異なる選択</h3><time>15分</time></header>
       <p class="core-label">このワークショップの核</p>
-      <blockquote>職場にいる人が、全員自分と同じリーダーシップを持っているわけではありません。自分が変えたいものを守りたいと考える人も、自分が守りたいものを変えたいと考える人もいます。</blockquote>
+      <blockquote>アプリの葛藤場面から一つを選び、どの回答を選んだか、なぜそう選んだかを語ります。異なる回答だけでなく、同じ回答を選んだ場合にも、守りたいものや理由が異なることがあります。</blockquote>
+      <p>ファシリテーターは、回答の一致を価値観の一致と決めつけず、選択の背景へ関心を向けます。活動環境や資源を整える回答も、周囲への同調ではなく、ムレが円滑に活動できる状態をつくる能動的な働きかけとして扱います。</p>
       <div class="refrem-question">
         <span>リフレムからの問い</span>
         <strong>正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？</strong>
       </div>
-      <p>最初の3分間は個人で考え、その後グループで自由に語り合います。</p>
+      <p>葛藤場面を共有した後、上の問いを最初の3分間は個人で考え、その後グループで自由に語り合います。</p>
       <p>ファシリテーターは、最初から望ましい関わり方を教えません。反対する、距離を置く、説得する、話を聴く、一緒に方法を考えるなど、どのような意見も、まずは受け止めます。</p>
     </article>
 
     <article class="workshop-step">
-      <header><span>STEP 06</span><h3>グループワーク③：異なるリーダーシップを生かす</h3><time>15分</time></header>
+      <header><span>STEP 06</span><h3>グループワーク③：彩りを組み合わせる</h3><time>15分</time></header>
       <h4>中心となる問い</h4>
       <blockquote>異なるリーダーシップは、ムレにとってどのような価値を持つのか？</blockquote>
       <p>新しいことに挑戦したい／今あるものを守りたい、成果を大きくしたい／心身の健康を守りたい、自分で方向を示したい／仲間の意思を支えたいなど、対照的な意思を例に考えます。これらは必ずしも互いに排他的ではありません。</p>
@@ -134,12 +142,13 @@ window.LS_WORKSHOP_HTML = `
         <li>異なるリーダーシップを、ムレのタメに生かすにはどうしたらよいか。</li>
       </ul>
       <div class="riesm-modes" aria-label="RIESMの4つの彩り">
-        <div class="wonder"><strong>ワンダー</strong><span>新しい可能性を生み出す</span></div>
-        <div class="keeper"><strong>キーパー</strong><span>秩序や仕組みを整える</span></div>
-        <div class="nurturer"><strong>ナーチャー</strong><span>仲間を育み、支える</span></div>
-        <div class="adapter"><strong>アダプター</strong><span>環境や周囲に適応する</span></div>
+        <div class="wonder"><strong>ワンダー</strong><span>新しい施策や仕事の方法を考える</span></div>
+        <div class="keeper"><strong>キーパー</strong><span>必要な根拠を集め、実行計画を立てる</span></div>
+        <div class="nurturer"><strong>ナーチャー</strong><span>仲間の状態を把握し、成長や挑戦を支える</span></div>
+        <div class="adapter"><strong>アダプター</strong><span>必要な資源や設備、活動環境を整備する</span></div>
       </div>
-      <p class="mode-note">4つの彩りは、人を分類するラベルではありません。異なる働きかけがムレの維持・存続・発展を支えることを考えるための補助として紹介します。</p>
+      <p class="mode-note">これらは働きかけの例であり、結果に基づいて参加者へ役割を割り当てるものではありません。アダプターは周囲に従う人ではなく、環境そのものへ能動的に働きかける彩りです。</p>
+      <blockquote>新しい可能性を生み出す人がいる。その可能性を実現するタメの根拠や計画を整える人がいる。仲間を育み、その力を引き出す人がいる。そして、皆が力を発揮できる環境を整える人がいる。<br><br>どれも、ムレをより良い状態へと導くリーダーシップです。すべてを一人で担う必要はありません。異なる働きかけを組み合わせることで、ムレの維持・存続・発展につながるのです。</blockquote>
       <blockquote>自分はどうしたいのか。相手はどうしたいのか。そして、ムレのタメに一緒に何ができるのか。そのことを考えるのも、リーダーシップです。</blockquote>
     </article>
 

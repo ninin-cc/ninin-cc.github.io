@@ -1,7 +1,7 @@
 /**
  * 『内なる羅針盤』の魔法
  * リーダーシップの彩り算出ロジック
- * Scoring Model Ver.0.1
+ * Scoring Model Ver.0.2
  *
  * 性格・能力・適性・フロントモードを判定するものではない。
  * 今回選択された意思に含まれる彩りを可視化する。
@@ -9,105 +9,111 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.1';
+  const VERSION = '0.2';
   const MODES = ['W', 'K', 'N', 'A'];
   const MODE_NAMES = { W: 'ワンダー', K: 'キーパー', N: 'ナーチャー', A: 'アダプター' };
   const MODE_COLORS = { W: '#ED922E', K: '#294B78', N: '#DC86A7', A: '#65B9D8' };
   const STEP_WEIGHTS = { future: 0.20, value: 0.25, action: 0.35, conflict: 0.15, firstStep: 0.05 };
   const THRESHOLD = 8;
 
-  // 回答文へ直接ひもづけ、選択肢の並び替えによる採点ずれを防ぐ。
+  // 配点ベクトルの順番は [Wonder, Keeper, Nurture, Adapter]。
+  // すべて安定IDへひもづけ、表示順や文言変更による採点ずれを防ぐ。
   const WEIGHTS = {
     futures: {
-      '今の良い状態を維持したい': [0, 3, 0, 1],
-      '不安定な状態を改善し、安定させたい': [0, 3, 0, 1],
-      'ムレの能力を高め、もっと強くしたい': [1, 1, 2, 0],
-      '規模や活動範囲を拡大したい': [3, 0, 0, 1],
-      'ムレのあり方そのものを変えたい': [3, 0, 0, 1],
-      '役割や規模を縮小・適正化したい': [0, 2, 0, 2],
-      '他のムレと統合したい': [1, 1, 0, 2],
-      '今のムレの役割を終わらせたい': [1, 1, 0, 2]
+      future_maintain: [0, 3, 0, 1],
+      future_stabilize: [0, 3, 0, 1],
+      future_strengthen: [1, 1, 2, 0],
+      future_expand: [3, 0, 0, 1],
+      future_transform: [3, 0, 0, 1],
+      future_optimize: [0, 2, 0, 2],
+      future_integrate: [1, 1, 0, 2],
+      future_complete: [1, 1, 0, 2]
     },
     values: {
-      '進む方向・目指す未来': [2, 2, 0, 0],
-      '収益・業績・成果': [1, 2, 0, 1],
-      '働く場所・職場環境': [0, 1, 2, 1],
-      'ムレの雰囲気': [0, 0, 3, 1],
-      '雇用・生活の安定': [0, 2, 2, 0],
-      '心身の健康': [0, 1, 3, 0],
-      '仲間同士の協力': [0, 0, 2, 2],
-      '一人ひとりの成長': [1, 0, 3, 0],
-      '知識・技術・専門性': [1, 2, 1, 0],
-      '仕組み・ルール・効率': [0, 3, 0, 1],
-      '新しい可能性': [3, 0, 0, 1],
-      '環境変化への対応': [1, 0, 0, 3],
-      'ムレの外部との関係': [1, 0, 1, 2]
+      value_direction: [2, 2, 0, 0],
+      value_results: [1, 2, 0, 1],
+      value_evidence: [0, 3, 0, 1],
+      value_plan_certainty: [0, 3, 0, 1],
+      value_resources: [0, 1, 0, 3],
+      value_work_environment: [0, 0, 1, 3],
+      value_atmosphere: [0, 0, 3, 1],
+      value_stability: [0, 2, 2, 0],
+      value_health: [0, 1, 3, 0],
+      value_cooperation: [0, 0, 2, 2],
+      value_growth: [1, 0, 3, 0],
+      value_expertise: [1, 2, 1, 0],
+      value_systems: [0, 3, 0, 1],
+      value_possibility: [3, 0, 0, 1],
+      value_change_response: [1, 0, 0, 3],
+      value_external_relations: [1, 0, 1, 2]
     },
     actions: {
-      'ムレが進むべき方向を示す': [2, 2, 0, 0],
-      '新しい可能性を見つけ、提案する': [3, 0, 0, 1],
-      '今までにないものを生み出す': [3, 1, 0, 0],
-      '自ら行動して見本を示す': [1, 1, 1, 1],
-      '新しいことに挑戦する': [3, 0, 0, 1],
-      '目標や計画を具体化する': [1, 3, 0, 0],
-      '仕組みやルールをつくる': [1, 3, 0, 0],
-      '今ある仕組みを守り、改善する': [0, 3, 0, 1],
-      '問題を発見し、解決する': [1, 2, 0, 1],
-      '知識や技術を伝える': [0, 2, 2, 0],
-      '一人ひとりの話を聴く': [0, 0, 3, 1],
-      '仲間の挑戦を支える': [1, 0, 3, 0],
-      'メンバーが安心できる環境をつくる': [0, 1, 3, 0],
-      '人と人をつなぐ': [0, 0, 2, 2],
-      '意見や利害を調整する': [0, 1, 0, 3],
-      '必要な役割を引き受ける': [0, 1, 1, 2],
-      'ムレの外から知識や資源を持ち帰る': [2, 0, 0, 2],
-      'ムレのタメに自分自身を成長させる': [1, 1, 1, 1]
+      action_direction: [2, 2, 0, 0],
+      action_propose: [3, 0, 0, 1],
+      action_create: [3, 1, 0, 0],
+      action_model: [1, 1, 1, 1],
+      action_challenge: [3, 0, 0, 1],
+      action_evidence: [0, 3, 0, 1],
+      action_plan_risk: [0, 3, 0, 1],
+      action_rules: [0, 3, 0, 1],
+      action_improve_system: [0, 3, 0, 1],
+      action_teach: [0, 1, 3, 0],
+      action_listen: [0, 0, 3, 1],
+      action_support_challenge: [1, 0, 3, 0],
+      action_resources: [0, 1, 0, 3],
+      action_environment: [0, 0, 1, 3],
+      action_connect: [0, 0, 2, 2],
+      action_coordinate: [0, 1, 0, 3],
+      action_remove_obstacles: [1, 0, 0, 3],
+      action_bring_resources: [1, 1, 0, 2]
     },
     conflicts: [
       {
-        '今のムレに残ってもらいたい': [0, 2, 1, 1],
-        '他のムレへの異動を後押ししたい': [1, 0, 2, 1],
-        '両方のムレに貢献できる方法を考えたい': [2, 0, 0, 2],
-        '本人の意思を確認してから考えたい': [0, 0, 3, 1]
+        keep_member: [0, 3, 0, 1],
+        support_transfer: [1, 0, 2, 1],
+        prepare_transition: [0, 1, 0, 3],
+        ask_member: [0, 0, 3, 1]
       },
       {
-        '短期間だけ集中して目標を達成したい': [1, 2, 0, 1],
-        '活動量を減らし、メンバーの健康を守りたい': [0, 1, 3, 0],
-        '目標を維持しながら、仕事のやり方を変えたい': [2, 1, 0, 1],
-        'メンバーと話し合って方針を決めたい': [0, 0, 2, 2]
+        focus_short_term: [1, 2, 0, 1],
+        reduce_workload: [0, 1, 3, 0],
+        redesign_environment: [0, 1, 1, 2],
+        discuss_policy: [0, 0, 3, 1]
       },
       {
-        '現在の方法を維持したい': [0, 3, 0, 1],
-        '新しい方法に積極的に挑戦したい': [3, 0, 0, 1],
-        '小さな範囲で試してから判断したい': [1, 2, 0, 1],
-        'メンバーの意見を集めて考えたい': [0, 0, 2, 2]
+        keep_method: [0, 3, 0, 1],
+        challenge_method: [3, 0, 0, 1],
+        pilot_with_evidence: [1, 2, 0, 1],
+        prepare_for_trial: [1, 0, 0, 3]
       },
       {
-        'まず今期の成果を確実にする': [1, 2, 0, 1],
-        '将来への投資を優先する': [2, 1, 1, 0],
-        '目標と投資の両方を見直す': [1, 1, 0, 2],
-        '関係者と優先順位を決め直す': [0, 1, 1, 2]
+        secure_current_results: [0, 3, 0, 1],
+        prioritize_future: [2, 1, 1, 0],
+        reallocate_resources: [0, 1, 0, 3],
+        reprioritize_with_evidence: [0, 2, 1, 1]
       },
       {
-        '今のルールを守る': [0, 3, 0, 1],
-        '例外として提案を進める': [3, 0, 0, 1],
-        '安全に試せる新しい枠組みをつくる': [2, 2, 0, 0],
-        'ルールの目的から話し合い直す': [0, 2, 0, 2]
+        keep_rule: [0, 3, 0, 1],
+        advance_exception: [3, 0, 0, 1],
+        plan_safe_trial: [2, 2, 0, 0],
+        prepare_safe_environment: [1, 0, 0, 3]
       },
       {
-        '自分が正しいと思う方向を示す': [1, 1, 1, 1],
-        'メンバーが望む方向を選ぶ': [0, 0, 1, 3],
-        '両方を生かす第三の道を探す': [2, 0, 0, 2],
-        '互いの理由を聴いてから決める': [0, 0, 2, 2]
+        show_own_direction: [2, 2, 0, 0],
+        follow_members: [0, 0, 3, 1],
+        prepare_combined_path: [1, 0, 0, 3],
+        listen_reasons: [0, 0, 3, 1]
       }
     ],
     firstSteps: {
-      'メンバーが今後やりたいことを聴く': [0, 0, 3, 1],
-      'ムレの課題を一つ整理する': [0, 3, 0, 1],
-      '新しい取り組みを一つ提案する': [3, 0, 0, 1],
-      '自分の知識や経験を仲間に共有する': [0, 2, 2, 0],
-      'メンバーが挑戦できる機会をつくる': [1, 0, 3, 0],
-      '他のムレとの協力の可能性を探る': [1, 0, 1, 2]
+      first_listen: [0, 0, 3, 1],
+      first_organize_issue: [0, 3, 0, 1],
+      first_gather_evidence: [0, 3, 0, 1],
+      first_propose: [3, 0, 0, 1],
+      first_share: [0, 1, 3, 0],
+      first_support_challenge: [1, 0, 3, 0],
+      first_prepare_resource: [0, 1, 0, 3],
+      first_explore_cooperation: [1, 0, 1, 2]
     }
   };
 
@@ -121,10 +127,10 @@
     const stepWeightTotal = Object.values(STEP_WEIGHTS).reduce((sum, value) => sum + value, 0);
     if (Math.abs(stepWeightTotal - 1) > 1e-9) throw new Error('STEP weights must total 1');
     ['futures', 'values', 'actions', 'firstSteps'].forEach(group => {
-      Object.entries(WEIGHTS[group]).forEach(([label, vector]) => validateVector(vector, `${group}: ${label}`));
+      Object.entries(WEIGHTS[group]).forEach(([id, vector]) => validateVector(vector, `${group}: ${id}`));
     });
     WEIGHTS.conflicts.forEach((group, index) => {
-      Object.entries(group).forEach(([label, vector]) => validateVector(vector, `conflict ${index + 1}: ${label}`));
+      Object.entries(group).forEach(([id, vector]) => validateVector(vector, `conflict ${index + 1}: ${id}`));
     });
   }
 
@@ -137,15 +143,31 @@
     return MODES.map((_, i) => parts.reduce((sum, part) => sum + part.vector[i] * part.weight, 0));
   }
 
-  function getVector(weightMap, answer) {
-    const vector = weightMap?.[answer];
-    if (!vector) throw new Error(`Unknown answer: ${answer}`);
-    validateVector(vector, answer);
+  function getVector(weightMap, id) {
+    const vector = weightMap?.[id];
+    if (!vector) throw new Error(`Unknown answer ID: ${id}`);
+    validateVector(vector, id);
     return vector;
   }
 
-  function getMean(weightMap, answers) {
-    return mean(answers.map(answer => getVector(weightMap, answer)));
+  function resolveId(group, answer, data) {
+    const id = data.optionIds?.[group]?.[answer];
+    if (!id) throw new Error(`Unknown answer: ${answer}`);
+    return id;
+  }
+
+  function getAnswerVector(group, answer, data) {
+    return getVector(WEIGHTS[group], resolveId(group, answer, data));
+  }
+
+  function getAnswerMean(group, answers, data) {
+    return mean(answers.map(answer => getAnswerVector(group, answer, data)));
+  }
+
+  function getConflictVector(index, answer, data) {
+    const id = data.conflicts[index]?.optionIds?.[answer];
+    if (!id) throw new Error(`Unknown conflict answer: ${answer}`);
+    return getVector(WEIGHTS.conflicts[index], id);
   }
 
   function validateAnswers(a, data) {
@@ -165,20 +187,20 @@
   function calculate(answers, data = window.LS_DATA) {
     validateAnswers(answers, data);
     const future = combine([
-      { vector: getMean(WEIGHTS.futures, answers.futures), weight: 0.30 },
-      { vector: getVector(WEIGHTS.futures, answers.futurePrimary), weight: 0.70 }
+      { vector: getAnswerMean('futures', answers.futures, data), weight: 0.30 },
+      { vector: getAnswerVector('futures', answers.futurePrimary, data), weight: 0.70 }
     ]);
     const value = combine([
-      { vector: getMean(WEIGHTS.values, answers.values5), weight: 0.30 },
-      { vector: getMean(WEIGHTS.values, answers.values2), weight: 0.70 }
+      { vector: getAnswerMean('values', answers.values5, data), weight: 0.30 },
+      { vector: getAnswerMean('values', answers.values2, data), weight: 0.70 }
     ]);
     const action = combine([
-      { vector: getMean(WEIGHTS.actions, answers.actions6), weight: 0.15 },
-      { vector: getMean(WEIGHTS.actions, answers.actions3), weight: 0.30 },
-      { vector: getVector(WEIGHTS.actions, answers.actionPrimary), weight: 0.55 }
+      { vector: getAnswerMean('actions', answers.actions6, data), weight: 0.15 },
+      { vector: getAnswerMean('actions', answers.actions3, data), weight: 0.30 },
+      { vector: getAnswerVector('actions', answers.actionPrimary, data), weight: 0.55 }
     ]);
-    const conflict = mean(data.conflicts.map((_, index) => getVector(WEIGHTS.conflicts[index], answers.conflicts[index])));
-    const firstStep = getVector(WEIGHTS.firstSteps, answers.firstStep);
+    const conflict = mean(data.conflicts.map((_, index) => getConflictVector(index, answers.conflicts[index], data)));
+    const firstStep = getAnswerVector('firstSteps', answers.firstStep, data);
     const stepScores = { future, value, action, conflict, firstStep };
     const raw = combine(Object.entries(stepScores).map(([key, vector]) => ({ vector, weight: STEP_WEIGHTS[key] })));
     const total = raw.reduce((sum, value) => sum + value, 0);
@@ -206,28 +228,39 @@
     return Object.fromEntries(values.sort((a, b) => a.index - b.index).map(item => [item.mode, item.floor]));
   }
 
-  const descriptions = {
-    W: '新しい可能性を見つけ、ムレの未来を切り拓こうとする',
-    K: '仕組みや秩序を整え、ムレの基盤を強くしようとする',
-    N: '仲間を育み、安心して力を発揮できるムレをつくろうとする',
-    A: '状況や周囲との関係を捉え、必要な調整をしようとする'
+  const MODE_SENTENCES = {
+    W: '新しい可能性を見つけ、今までにないものを生み出し、ムレの未来を切り拓こうとする意思が感じられるぞ。',
+    K: '情報や根拠を集め、計画を立て、ムレが確実に進めるようにしようとする意思が感じられるぞ。\n\nムレが進むタメの道筋を整えることも、大切なリーダーシップなのじゃよ。',
+    N: '仲間の気持ちに関心を向け、一人ひとりの成長を支え、その力を引き出そうとする意思が感じられるぞ。',
+    A: 'ムレの内外の状況を捉え、必要な環境や資源を整え、仲間が円滑に活動できるようにしようとする意思が感じられるぞ。\n\n皆が力を発揮できる環境を整えることも、大切なリーダーシップなのじゃよ。'
+  };
+
+  const MODE_SHORT = {
+    W: '可能性を生み出し、未来を切り拓く働きかけ',
+    K: '情報や根拠を集め、実行の道筋を確かにする働きかけ',
+    N: '仲間を育み、その力を引き出す働きかけ',
+    A: '必要な環境や資源を整え、活動を支える働きかけ'
   };
 
   function buildComment(result) {
     let text = 'ほっほっほ。\n\n';
     if (result.pattern === 'balanced') {
-      text += 'そなたが選んだリーダーシップには、四つのモードの彩りが比較的均等に現れておるようじゃのぅ。';
+      text += 'そなたが選んだリーダーシップには、四つのモードの彩りが比較的均等に現れておるようじゃのぅ。\n\n可能性を生み出すこと、計画と根拠を整えること、人を育み支えること、環境を整備すること。そのどれもを組み合わせようとする意思が感じられるぞ。';
     } else if (result.pattern === 'mixed') {
       const names = result.leadingModes.map(mode => MODE_NAMES[mode]).join('と');
-      text += `そなたが選んだリーダーシップには、${names}の彩りが比較的濃く現れておるようじゃのぅ。`;
+      const workings = result.leadingModes.map(mode => MODE_SHORT[mode]).join('と、');
+      text += `そなたが選んだリーダーシップには、${names}の彩りが比較的濃く現れておるようじゃのぅ。\n\n${workings}を組み合わせようとする意思が感じられるぞ。`;
     } else {
       const mode = result.leadingModes[0];
-      text += `そなたが選んだリーダーシップには、${MODE_NAMES[mode]}の彩りが濃く現れておるようじゃのぅ。\n\n${descriptions[mode]}意思が、今回の選択に表れておるようじゃ。`;
+      text += `そなたが選んだリーダーシップには、${MODE_NAMES[mode]}の彩りが濃く現れておるようじゃのぅ。\n\n${MODE_SENTENCES[mode]}`;
     }
-    text += '\n\nじゃが、これはそなた自身のモードを決めるものではないぞ。今、そなたが発揮したいと考えておるリーダーシップの彩りなのじゃよ。';
+    text += '\n\nじゃが、これはそなた自身のモードを決めるものではないぞ。\n\n今、そなたが発揮したいと考えておるリーダーシップの彩りなのじゃよ。';
     return text;
   }
 
   validateConfiguration();
-  window.LS_COLORS = { VERSION, MODES, MODE_NAMES, MODE_COLORS, WEIGHTS, STEP_WEIGHTS, THRESHOLD, calculate, classify, roundedScores, buildComment };
+  window.LS_COLORS = {
+    VERSION, MODES, MODE_NAMES, MODE_COLORS, WEIGHTS, STEP_WEIGHTS, THRESHOLD,
+    calculate, classify, roundedScores, buildComment, resolveId
+  };
 })();
