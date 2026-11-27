@@ -407,37 +407,37 @@
     app.innerHTML = `${topbar(2, 'PROLOGUE')}<main class="panel"><div class="content">
       ${colorMarks()}
       ${dialogue('refrem', 'ほっほっほ。\n誰しも、心の中に一つの羅針盤を持っておるのじゃ。\n\nじゃが、その羅針盤は北を指すものではない。\n\nおぬしが何を大切にしたいのか。\nどのムレを、どうしたいのか。\nそして、そのタメに何をしたいのか。\n\nおぬし自身の意思を指し示す羅針盤なのじゃよ。\n今日は、その羅針盤を一緒にのぞいてみようかのぅ。')}
-      ${dialogue('haruka', '誰かが決めた「良いリーダー」にならなくて大丈夫です。できるかどうかより、まず「どうしたいか」。一緒にゆっくり見つけましょう！')}
+      ${dialogue('haruka', 'できるかどうかより、まず「どうしたいか」を選んでみましょう！')}
       <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next">はじめる</button></div>
     </div></main>`;
   }
 
   const screens = [
     { key: 'groupFirst', step: 1, type: 'single', title: 'あなたが今、一番大切にしたいムレは何ですか？', note: 'プライベートではなく、ビジネスにおいて考えてください。', options: () => DATA.groups, who: 'refrem', talk: 'ムレの大きさに優劣はないぞい。おぬしの心が今、どこへ向いておるか……直感で選んでみるのじゃ。' },
-    { key: 'directGroup', step: 1, type: 'single', title: 'あなたが今、直接所属している最小単位のムレは何ですか？', note: 'この回答は評価には使いません。これからの問いを考えるための足場にします。', options: () => DATA.directGroups, who: 'haruka', talk: '大切にしたいムレと、直接いるムレは同じとは限りません。違っていても大丈夫です。' },
+    { key: 'directGroup', step: 1, type: 'single', title: 'あなたが今、直接所属している最小単位のムレは何ですか？', note: 'この回答は評価には使いません。これからの問いを考えるための足場にします。', options: () => DATA.directGroups, who: 'haruka', talk: '今、直接所属している一番小さなムレを選んでくださいね。' },
     { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: '今のムレを、これからどうしたいですか？', note: '気になるものを、必ず3つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を3つ選ぶのじゃ。' },
-    { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => state.answers.futures, who: 'haruka', talk: 'いくつも願いがあるからこそ、今の一番を選ぶことで輪郭が見えてきます。' },
-    { key: 'values5', step: 3, type: 'multi', min: 5, max: 5, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず5つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'すべてを同時に選ばないからこそ、今のあなたの優先順位が見えてきます。まずは5つ選んでくださいね。' },
+    { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => state.answers.futures, who: 'haruka', talk: 'その中から、一番望んでいる未来を選んでくださいね。' },
+    { key: 'values5', step: 3, type: 'multi', min: 5, max: 5, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず5つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'まずは5つ選んでくださいね。' },
     { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ5つの中から、今のあなたが特に守り育てたい価値を2つ選びます。', options: () => state.answers.values5, who: 'refrem', talk: '一つに絞る必要はないぞい。今のおぬしにとって特に大切な二つを選ぶのじゃ。' },
     { key: 'actions6', step: 4, type: 'multi', min: 6, max: 6, exact: true, title: 'そのタメに、あなた自身は何をしたいですか？', note: '現在の能力や役職にかかわらず、したい働きかけを必ず6つ選んでください。', options: () => DATA.actions, who: 'refrem', talk: '前に立つだけがリーダーシップではないぞ。可能性を生み出すことも、根拠と計画を整えることも、人を支えることも、環境を整備することも……まずは行いたい働きかけを6つ選ぶのじゃ。' },
-    { key: 'actions3', step: 4, type: 'multi', min: 3, max: 3, exact: true, title: '特に行いたいことを、3つ選んでください。', note: '先ほどの選択から、あなたが力を注ぎたい働きかけを絞ります。', options: () => state.answers.actions6, who: 'haruka', talk: '「できること」ではなく「したいこと」に戻って選んでみましょう。' },
+    { key: 'actions3', step: 4, type: 'multi', min: 3, max: 3, exact: true, title: '特に行いたいことを、3つ選んでください。', note: '先ほどの選択から、あなたが力を注ぎたい働きかけを絞ります。', options: () => state.answers.actions6, who: 'haruka', talk: 'その中から、特に行いたい3つを選んでくださいね。' },
     { key: 'actionPrimary', step: 4, type: 'single', title: '最も行いたい働きかけは、どれですか？', note: '今のあなたの意思に、最も近いものを一つ選びます。', options: () => state.answers.actions3, who: 'refrem', talk: 'これが、今のおぬしのリーダーシップの中心になるのじゃ。' }
   ];
 
   const conflictTalks = [
     { who: 'refrem', text: 'ここからは、二つの大切なものがぶつかる場面じゃ。正解は一つではないぞ。おぬしならどうしたいか、選んでみるのじゃ。' },
-    { who: 'haruka', text: 'どちらかを大切にすると、もう一方も気になりますよね。今のあなたが、まず何を守りたいかを考えてみましょう。' },
+    { who: 'haruka', text: '今のあなたが取りたい行動を、一つ選んでくださいね。' },
     { who: 'refrem', text: '先ほどまでの答えと違って見えても、矛盾ではないぞい。この場面で心がどちらへ動くか、よく見つめてみるのじゃ。' },
-    { who: 'haruka', text: '目の前の成果と、その先の未来。どちらも大切だからこそ迷います。今のあなたが選びたい道を考えてみてください。' },
+    { who: 'haruka', text: '今のあなたが選びたい道を、一つ選んでくださいね。' },
     { who: 'refrem', text: 'ルールを守ることも、新しい可能性を育てることも、ムレのタメになる。何を大切にするか、おぬしの心に尋ねてみるのじゃ。' },
-    { who: 'haruka', text: '自分の意思と、仲間の意思。どちらかだけを正解にせず、今のあなたが取りたい行動を選んでくださいね。' }
+    { who: 'haruka', text: '今のあなたが取りたい行動を、一つ選んでくださいね。' }
   ];
 
   function pageMeta() {
     if (state.page < 2 || state.page > 18) return null;
     if (state.page <= 10) return screens[state.page - 2];
     if (state.page <= 16) return { key: `conflict-${state.page - 11}`, step: 5, type: 'conflict', index: state.page - 11 };
-    if (state.page === 17) return { key: 'groupFinal', step: 6, type: 'single', title: '改めて、あなたが今、一番大切にしたいムレは何ですか？', note: `最初の回答は「${resolvedAnswer('groupFirst') || '未選択'}」でした。維持しても、変えてもかまいません。`, options: () => DATA.groups, who: 'haruka', talk: 'ここまで選んだ今、最初と同じ問いをもう一度。変化も、変わらなかったことも、どちらも大切な手がかりです。' };
+    if (state.page === 17) return { key: 'groupFinal', step: 6, type: 'single', title: '改めて、あなたが今、一番大切にしたいムレは何ですか？', note: `最初の回答は「${resolvedAnswer('groupFirst') || '未選択'}」でした。維持しても、変えてもかまいません。`, options: () => DATA.groups, who: 'haruka', talk: 'もう一度、今一番大切にしたいムレを選んでくださいね。' };
     if (state.page === 18) return { key: 'firstStep', step: 6, type: 'single', title: 'まず実施したい「最初の一歩」は何ですか？', note: '小さくても、具体的に動けるものを一つ選びます。', options: () => DATA.firstSteps, who: 'refrem', talk: '意思は、小さな一歩で現実につながるものじゃ。明日からできそうなものを選ぶのじゃぞ。' };
     return null;
   }
@@ -463,7 +463,9 @@
       const selected = isMulti ? current.includes(option) : current === option;
       return `<button class="${choiceClass}${selected ? ' selected' : ''}" data-choice="${index}" aria-pressed="${selected}">${esc(option)}</button>`;
     }).join('');
-    const status = isMulti ? `<div class="selection-status">${count} 選択中 ／ ${meta.exact ? `${meta.max}つ選択` : `${meta.min}〜${meta.max}つ`}</div>` : '';
+    const statusText = isMulti ? `${count} 選択中 ／ ${meta.exact ? `${meta.max}つ選択` : `${meta.min}〜${meta.max}つ`}` : '';
+    const statusTop = isMulti ? `<div class="selection-status selection-status-top">${statusText}</div>` : '';
+    const statusBottom = isMulti ? `<div class="selection-status">${statusText}</div>` : '';
     const nextLabel = meta.key === 'firstStep' ? '結果を見る' : '次へ';
     const otherEntry = hasOther ? `<div class="other-entry" data-other-entry ${otherSelected ? '' : 'hidden'}>
       <label for="other-${meta.key}">「その他」の内容を入力してください</label>
@@ -476,9 +478,10 @@
         <div class="step-label">STEP ${String(meta.step).padStart(2,'0')}　${esc(step.title)}</div>
         <h1 class="question-title">${esc(meta.title)}</h1>
         <p class="question-note">${esc(meta.note)}</p>
+        ${statusTop}
         <div class="choice-grid${gridClass}">${optionHtml}</div>
         ${otherEntry}
-        ${status}
+        ${statusBottom}
         <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next" ${valid ? '' : 'disabled'}>${nextLabel}</button></div>
       </div></main>`;
   }
@@ -664,10 +667,10 @@
       nextButton.disabled = !valid;
     }
 
-    const status = app.querySelector('.selection-status');
-    if (status && meta?.type === 'multi') {
+    const statuses = app.querySelectorAll('.selection-status');
+    if (statuses.length && meta?.type === 'multi') {
       const rule = meta.exact ? `${meta.max}つ選択` : `${meta.min}〜${meta.max}つ`;
-      status.textContent = `${selectedValues.length} 選択中 ／ ${rule}`;
+      statuses.forEach(status => { status.textContent = `${selectedValues.length} 選択中 ／ ${rule}`; });
     }
   }
 

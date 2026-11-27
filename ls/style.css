@@ -170,6 +170,10 @@ button:focus-visible { outline: 3px solid var(--orange); outline-offset: 4px; }
 }
 .welcome-hero-copy { position: relative; z-index: 1; width: 100%; }
 .welcome-hero .color-mark { margin: 0 0 20px; }
+.welcome-hero .color-mark i:nth-child(1) { background: var(--orange); color: var(--orange); }
+.welcome-hero .color-mark i:nth-child(2) { background: var(--navy); color: #5f9bd3; }
+.welcome-hero .color-mark i:nth-child(3) { background: var(--pink); color: var(--pink); }
+.welcome-hero .color-mark i:nth-child(4) { background: var(--sky); color: var(--sky); }
 .welcome-hero .eyebrow { color: #ffe49d; text-shadow: 2px 2px 3px #000; }
 .welcome-hero .hero-title { text-shadow: 4px 4px 0 #000, 0 0 18px rgba(255,228,157,.48); }
 .welcome-bottom { margin-top: 40px; padding: 24px 0 8px; border-top: 1px solid rgba(230,194,128,.28); border-bottom: 1px solid rgba(230,194,128,.18); }
@@ -331,7 +335,8 @@ button:focus-visible { outline: 3px solid var(--orange); outline-offset: 4px; }
 .other-entry input { width: 100%; min-height: 48px; padding: 10px 13px; border: 2px solid #9a733f; border-radius: 4px; outline: none; background: url("./img/youhishi.jpg") center / cover; color: var(--ink); font: 600 1rem/1.5 "Noto Sans JP", sans-serif; box-shadow: inset 0 0 12px rgba(70,31,6,.14); }
 .other-entry input:focus { border-color: var(--accent, var(--orange)); box-shadow: inset 0 0 12px rgba(70,31,6,.1), 0 0 10px var(--accent, var(--orange)); }
 .other-entry input::placeholder { color: rgba(45,27,16,.55); }
-.selection-status { position: sticky; bottom: 12px; z-index: 3; width: fit-content; margin: 19px auto 0; padding: 9px 16px; border: 1px solid #e6c280; border-radius: 99px; background: rgba(0,0,0,.9); color: #ffe49d; font-family: "DotGothic16", sans-serif; font-size: .82rem; box-shadow: 0 7px 19px rgba(0,0,0,.4); }
+.selection-status { position: sticky; bottom: 12px; z-index: 3; width: fit-content; min-height: 50px; margin: 22px auto 0; padding: 12px 22px; display: flex; align-items: center; justify-content: center; border: 2px solid #e6c280; border-radius: 99px; background: rgba(0,0,0,.92); color: #ffe49d; font-family: "DotGothic16", sans-serif; font-size: clamp(1rem, 2.3vw, 1.12rem); font-weight: 700; letter-spacing: .04em; line-height: 1.35; text-shadow: 1px 1px #000; box-shadow: 0 7px 19px rgba(0,0,0,.4), 0 0 12px rgba(242,139,50,.14); }
+.selection-status-top { position: static; margin: 15px auto 18px; }
 .nav-row { display: grid; grid-template-columns: auto 1fr; gap: 11px; margin-top: 26px; }
 .nav-row .primary { width: auto; }
 
