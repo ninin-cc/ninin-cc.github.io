@@ -23,6 +23,7 @@
 
   let state = loadState();
   const app = document.querySelector('#app');
+  const siteFooter = document.querySelector('.site-footer');
 
   function loadState() {
     try {
@@ -121,9 +122,66 @@
     return `<header class="topbar">
       <button class="top-reset" data-action="go-top" type="button">最初からやり直す</button>
       <div class="brand">内なる羅針盤</div>
-      <div class="progress-track" aria-label="進捗"><div class="progress-fill" style="width:${progress}%"></div></div>
       <div class="step-count">${esc(label)}</div>
-    </header>`;
+    </header>
+    <div class="progress-dock" role="progressbar" aria-label="${esc(label || '進捗')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}">
+      <div class="progress-track"><div class="progress-fill" style="width:${progress}%"></div></div>
+    </div>`;
+  }
+
+  function syncPageShell() {
+    const isTop = state.lorePage === null && state.page === 0;
+    const isResult = state.lorePage === null && state.page === 19;
+    if (siteFooter) siteFooter.hidden = !(isTop || isResult);
+    document.body.classList.toggle('has-progress', !isTop);
+  }
+
+  function isInAppBrowser() {
+    return /Line\/?|Instagram|FBAN|FBAV|Twitter|X\/|MicroMessenger|TikTok|BytedanceWebview|GSA|Snapchat|Pinterest/i.test(navigator.userAgent || '');
+  }
+
+  function externalBrowserUrl(browser) {
+    const current = new URL(window.location.href);
+    const scheme = current.protocol === 'http:' ? 'http' : 'https';
+    const address = `${current.host}${current.pathname}${current.search}`;
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+
+    if (isAndroid) {
+      const packageName = browser === 'edge' ? 'com.microsoft.emmx' : 'com.android.chrome';
+      return `intent://${address}#Intent;scheme=${scheme};package=${packageName};S.browser_fallback_url=${encodeURIComponent(current.href)};end`;
+    }
+    if (isIOS && browser === 'chrome') {
+      return `${scheme === 'https' ? 'googlechromes' : 'googlechrome'}://${address}`;
+    }
+    if (isIOS && browser === 'edge') {
+      return `${scheme === 'https' ? 'microsoft-edge-https' : 'microsoft-edge-http'}://${address}`;
+    }
+    return current.href;
+  }
+
+  function setupExternalBrowserPrompt() {
+    if (!isInAppBrowser()) return;
+    const prompt = document.createElement('aside');
+    prompt.className = 'external-browser-prompt';
+    prompt.setAttribute('aria-label', '端末のブラウザで開く');
+    prompt.innerHTML = `<button class="external-browser-close" type="button" aria-label="案内を閉じる">×</button>
+      <strong>端末のブラウザで開いてください</strong>
+      <p>回答を安全に保存するため、LINEなどのアプリ内ブラウザではなく、ChromeまたはEdgeでの利用をおすすめします。</p>
+      <div class="external-browser-actions">
+        <button type="button" data-external-browser="chrome">Chromeで開く</button>
+        <button type="button" data-external-browser="edge">Edgeで開く</button>
+      </div>
+      <small>ボタンで開けない場合は、画面右上のメニューから「ブラウザで開く」を選んでください。</small>`;
+    prompt.addEventListener('click', event => {
+      if (event.target.closest('.external-browser-close')) {
+        prompt.remove();
+        return;
+      }
+      const button = event.target.closest('[data-external-browser]');
+      if (button) window.location.href = externalBrowserUrl(button.dataset.externalBrowser);
+    });
+    document.body.appendChild(prompt);
   }
 
   function dialogue(who, text) {
@@ -450,6 +508,7 @@
 
   function render() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    syncPageShell();
     if (state.lorePage !== null) return renderLore();
     if (state.page === 0) return renderWelcome();
     if (state.page === 1) return renderIntro();
@@ -640,5 +699,6 @@
     else if (action === 'print') window.print();
   });
 
+  setupExternalBrowserPrompt();
   render();
 })();
