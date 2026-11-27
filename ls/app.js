@@ -119,13 +119,15 @@
   }
 
   function topbar(progress = 0, label = '') {
-    return `<header class="topbar">
-      <button class="top-reset" data-action="go-top" type="button">最初からやり直す</button>
-      <div class="brand">内なる羅針盤</div>
-      <div class="step-count">${esc(label)}</div>
-    </header>
-    <div class="progress-dock" role="progressbar" aria-label="${esc(label || '進捗')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}">
-      <div class="progress-track"><div class="progress-fill" style="width:${progress}%"></div></div>
+    return `<div class="progress-dock">
+      <header class="topbar">
+        <button class="top-reset" data-action="go-top" type="button">最初からやり直す</button>
+        <div class="brand">内なる羅針盤</div>
+        <div class="step-count">${esc(label)}</div>
+      </header>
+      <div class="progress-track" role="progressbar" aria-label="${esc(label || '進捗')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}">
+        <div class="progress-fill" style="width:${progress}%"></div>
+      </div>
     </div>`;
   }
 
