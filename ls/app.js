@@ -7,12 +7,15 @@
     refrem: { name: 'リフレム', img: 'https://ninin-cc.github.io/cq/img/rf.png' },
     haruka: { name: 'ハルカ', img: 'https://ninin-cc.github.io/cq/img/hr.png' }
   };
+  const FINAL_REFLECTION_QUESTION = 'そなたとは正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？';
 
   const defaultState = () => ({
     schemaVersion: 5,
     page: 0,
     resumePage: null,
     lorePage: null,
+    theoryOpen: false,
+    workshopOpen: false,
     answers: {
       groupFirst: '', directGroup: '', futures: [], futurePrimary: '',
       values5: [], values2: [],
@@ -132,10 +135,11 @@
   }
 
   function syncPageShell() {
-    const isTop = state.lorePage === null && state.page === 0;
-    const isResult = state.lorePage === null && state.page === 19;
+    const hasReferencePage = state.theoryOpen || state.workshopOpen;
+    const isTop = !hasReferencePage && state.lorePage === null && state.page === 0;
+    const isResult = !hasReferencePage && state.lorePage === null && state.page === 19;
     if (siteFooter) siteFooter.hidden = !(isTop || isResult);
-    document.body.classList.toggle('has-progress', !isTop);
+    document.body.classList.toggle('has-progress', !hasReferencePage && !isTop);
   }
 
   function isInAppBrowser() {
@@ -339,8 +343,26 @@
         <button class="primary" data-action="start">はじめる</button>
         ${hasProgress ? '<button class="ghost welcome-restart" data-action="resume">続きから始める</button>' : ''}
         <button class="skip-guide" data-action="skip-guide">二度目なので説明なしで始める</button>
+        <button class="workshop-button" data-action="workshop-open">このアプリをワークで使う場合の注意と使い方</button>
+        <button class="theory-button" data-action="theory-open">このワークの理論的背景</button>
         <p class="notice">これは能力や適性を評価する診断ではありません。<br>選択を通じて、今のあなたの意思を見つけるワークです。</p>
       </div>
+    </div></main>`;
+  }
+
+  function renderTheory() {
+    app.innerHTML = `<main class="panel theory-page"><div class="content">
+      <div class="theory-nav theory-nav-top"><button class="ghost" data-action="theory-close">TOPへ戻る</button></div>
+      <article class="theory-article">${window.LS_THEORY_HTML || ''}</article>
+      <div class="theory-nav"><button class="primary" data-action="theory-close">TOPへ戻る</button></div>
+    </div></main>`;
+  }
+
+  function renderWorkshop() {
+    app.innerHTML = `<main class="panel workshop-page"><div class="content">
+      <div class="workshop-nav workshop-nav-top"><button class="ghost" data-action="workshop-close">TOPへ戻る</button></div>
+      <article class="workshop-article">${window.LS_WORKSHOP_HTML || ''}</article>
+      <div class="workshop-nav"><button class="primary" data-action="workshop-close">TOPへ戻る</button></div>
     </div></main>`;
   }
 
@@ -429,7 +451,7 @@
     </div>` : '';
 
     app.innerHTML = `${topbar(progressForPage(), `STEP ${String(meta.step).padStart(2,'0')} / 06`)}
-      <main class="panel" style="--accent:var(--${step.color})"><div class="content">
+      <main class="panel" style="--accent:var(--orange)"><div class="content">
         ${dialogue(meta.who, meta.talk)}
         <div class="step-label">STEP ${String(meta.step).padStart(2,'0')}　${esc(step.title)}</div>
         <h1 class="question-title">${esc(meta.title)}</h1>
@@ -447,7 +469,7 @@
     const current = state.answers.conflicts[index] || '';
     const guide = conflictTalks[index];
     app.innerHTML = `${topbar(progressForPage(), 'STEP 05 / 06')}
-      <main class="panel" style="--accent:var(--navy)"><div class="content">
+      <main class="panel" style="--accent:var(--orange)"><div class="content">
         ${dialogue(guide.who, guide.text)}
         <div class="step-label">STEP 05　${step.title}　${index + 1} / ${DATA.conflicts.length}</div>
         <h1 class="question-title">あなたなら、どうしたいですか？</h1>
@@ -465,13 +487,60 @@
     return `私は今、${group}を大切にしたい。\n\n現在所属するムレについては、${a.futurePrimary}と考えている。\n\n特に大切にしたいのは、${values}。\n\nそのタメに私は、${actions}を通じて、ムレに働きかけたい。`;
   }
 
+  function calculateColorResult() {
+    try {
+      return window.LS_COLORS?.calculate(state.answers, DATA) || null;
+    } catch (error) {
+      console.warn('リーダーシップの彩りを計算できませんでした:', error.message);
+      return null;
+    }
+  }
+
+  function renderLeadershipColors(result) {
+    if (!result) return '';
+    const colors = window.LS_COLORS;
+    const rounded = colors.roundedScores(result.scores);
+    const descriptions = {
+      W: '可能性を広げる',
+      K: 'ムレの基盤を強くする',
+      N: '仲間を育み、支える',
+      A: 'ムレと環境をつなぎ、調整する'
+    };
+    const bars = colors.MODES.map(mode => {
+      const score = result.scores[mode];
+      return `<div class="color-score-row color-${mode.toLowerCase()}">
+        <div class="color-score-label"><strong>${esc(colors.MODE_NAMES[mode])}</strong><span>${esc(descriptions[mode])}</span><b>${rounded[mode]}%</b></div>
+        <div class="color-score-track" role="meter" aria-label="${esc(colors.MODE_NAMES[mode])}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${rounded[mode]}"><i style="width:${score.toFixed(4)}%"></i></div>
+      </div>`;
+    }).join('');
+    const comment = colors.buildComment(result);
+    return `<section class="leadership-colors" aria-labelledby="leadership-colors-title">
+      <p class="colors-kicker">RIESM<span class="tm-mark" aria-hidden="true">™</span> LEADERSHIP COLORS</p>
+      <h2 id="leadership-colors-title">そなたのリーダーシップの彩り</h2>
+      <p class="colors-intro">今回選んだ未来・価値・働きかけ・葛藤場面での判断・最初の一歩に、4つの彩りがどのように含まれているかを表しています。</p>
+      <div class="color-score-list">${bars}</div>
+      ${dialogue('refrem', comment)}
+      <p class="colors-disclaimer">この彩りは、今回のワークで選択された回答に含まれるRIESM<span class="tm-mark" aria-hidden="true">™</span>の4モードの要素を、独自の配点ルールに基づいて可視化したものです。性格や能力、適性、フロントモードを測定するものではありません。</p>
+      <p class="colors-model">試験的スコアリングモデル：Scoring Model Ver.${esc(result.version)}</p>
+    </section>`;
+  }
+
+  function buildColorCopyBlock(result) {
+    if (!result) return '';
+    const colors = window.LS_COLORS;
+    const rounded = colors.roundedScores(result.scores);
+    const lines = colors.MODES.map(mode => `・${colors.MODE_NAMES[mode]}：${rounded[mode]}%`).join('\n');
+    return `\n\n【そなたのリーダーシップの彩り】\n${lines}\n\n${colors.buildComment(result)}\n\nこの彩りは、今回選択した回答に含まれる4モードの要素を可視化したものであり、性格・能力・適性・フロントモードを測定するものではありません。\nScoring Model Ver.${result.version}\n\n【最後の問い】\n${FINAL_REFLECTION_QUESTION}`;
+  }
+
   function buildCopyText() {
     const a = state.answers;
     const firstGroup = resolvedAnswer('groupFirst');
     const finalGroup = resolvedAnswer('groupFinal');
     const change = firstGroup === finalGroup ? '最初に選んだ意思を、改めて確認しました。' : `「${firstGroup}」から「${finalGroup}」へ、大切にしたいムレが変化しました。`;
     const conflicts = DATA.conflicts.map((c,i) => `・${c.title}：${a.conflicts[i]}`).join('\n');
-    return `私のリーダーシップ\n\n${buildDeclaration()}\n\n【私が望む未来】\n${a.futurePrimary}\n\n【特に大切にしたい価値】\n${a.values2.join('、')}\n\n【最も行いたい働きかけ】\n${a.actionPrimary}\n\n【葛藤場面での選択】\n${conflicts}\n\n【私の最初の一歩】\n${a.firstStep}\n\n【ワークを通じた変化】\n${change}\n\nこれは能力や適性の評価ではなく、今の私の意思を見つめた記録です。`;
+    const colorBlock = buildColorCopyBlock(calculateColorResult());
+    return `私のリーダーシップ\n\n${buildDeclaration()}${colorBlock}\n\n【私が望む未来】\n${a.futurePrimary}\n\n【特に大切にしたい価値】\n${a.values2.join('、')}\n\n【最も行いたい働きかけ】\n${a.actionPrimary}\n\n【葛藤場面での選択】\n${conflicts}\n\n【私の最初の一歩】\n${a.firstStep}\n\n【ワークを通じた変化】\n${change}\n\nこれは能力や適性の評価ではなく、今の私の意思を見つめた記録です。`;
   }
 
   function renderResult() {
@@ -480,15 +549,16 @@
     const finalGroup = resolvedAnswer('groupFinal');
     const directGroup = resolvedAnswer('directGroup');
     const changed = firstGroup !== finalGroup;
+    const colorResult = calculateColorResult();
     const conflictTags = DATA.conflicts.map((c,i) => `<span class="tag">${esc(c.title)}：${esc(a.conflicts[i])}</span>`).join('');
     app.innerHTML = `${topbar(100, 'COMPLETE')}<main class="panel result">
-      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1><div class="declaration">${esc(buildDeclaration())}</div><div class="result-actions"><button class="primary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div></section>
+      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1><div class="declaration">${esc(buildDeclaration())}</div>${renderLeadershipColors(colorResult)}<div class="result-actions"><button class="primary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div></section>
       <section class="result-body">
         <div class="result-reflection">
-          ${dialogue('refrem', `ほっほっほ。\n\nそなたのリーダーシップの彩りが見えてきたようじゃな。\nじゃが、忘れてはならぬことがあるぞ。\n\n世の中には、そなたとは正反対のリーダーシップを発揮する者もおるのじゃ。そなたとは異なる未来を望む者。異なる価値を大切にする者。異なる方法でムレに働きかける者もおるじゃろう。\n\nさて、ここで最後の問いじゃ。`)}
+          ${dialogue('refrem', '世の中には、そなたとは正反対のリーダーシップを発揮する者もおるのじゃ。\n\nさて、ここで問いじゃ。')}
           <section class="final-reflection-card" aria-labelledby="final-reflection-title">
             <span class="final-reflection-label">最後の問い</span>
-            <h2 id="final-reflection-title">そなたとは正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？</h2>
+            <h2 id="final-reflection-title">${FINAL_REFLECTION_QUESTION}</h2>
             <p>この問いには、選択肢を用意しておらぬ。</p>
             <p>そなた自身で、ゆっくり考えてみておくれ。</p>
           </section>
@@ -511,6 +581,8 @@
   function render() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     syncPageShell();
+    if (state.workshopOpen) return renderWorkshop();
+    if (state.theoryOpen) return renderTheory();
     if (state.lorePage !== null) return renderLore();
     if (state.page === 0) return renderWelcome();
     if (state.page === 1) return renderIntro();
@@ -621,6 +693,8 @@
     if (state.page > 0) state.resumePage = state.page;
     state.page = 0;
     state.lorePage = null;
+    state.theoryOpen = false;
+    state.workshopOpen = false;
     saveState();
     render();
   }
@@ -660,6 +734,18 @@
     }
   }
 
+  async function copyReflectionQuestions() {
+    const text = `私のリーダーシップ 振り返りシート\n\nQ1. ワークを始めたときと比べて、自分のリーダーシップに対する考え方は変わりましたか？\n\nQ2. 自分とは異なるリーダーシップを持つ人に対して、どのように関わりたいですか？\n\nQ3. 明日から、ムレのタメにどんな小さな一歩を踏み出したいですか？`;
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('振り返りの問いをコピーしました');
+    } catch (_) {
+      const area = document.createElement('textarea');
+      area.value = text; document.body.appendChild(area); area.select();
+      document.execCommand('copy'); area.remove(); showToast('振り返りの問いをコピーしました');
+    }
+  }
+
   function showToast(message) {
     document.querySelector('.toast')?.remove();
     const node = document.createElement('div'); node.className = 'toast'; node.textContent = message;
@@ -682,6 +768,10 @@
     const action = button.dataset.action;
     if (action === 'start') beginFresh(true);
     else if (action === 'skip-guide') beginFresh(false);
+    else if (action === 'workshop-open') { state.workshopOpen = true; state.theoryOpen = false; saveState(); render(); }
+    else if (action === 'workshop-close') { state.workshopOpen = false; state.page = 0; saveState(); render(); }
+    else if (action === 'theory-open') { state.theoryOpen = true; state.workshopOpen = false; saveState(); render(); }
+    else if (action === 'theory-close') { state.theoryOpen = false; state.page = 0; saveState(); render(); }
     else if (action === 'resume') {
       state.page = Math.max(1, Math.min(19, Number(state.resumePage) || 1));
       saveState(); render();
@@ -698,6 +788,7 @@
     else if (action === 'restart') restart();
     else if (action === 'review') { state.page = 2; saveState(); render(); }
     else if (action === 'copy') copyResult();
+    else if (action === 'copy-reflection') copyReflectionQuestions();
     else if (action === 'print') window.print();
   });
 
