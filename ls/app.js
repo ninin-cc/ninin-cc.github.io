@@ -8,6 +8,13 @@
     haruka: { name: 'ハルカ', img: 'https://ninin-cc.github.io/cq/img/hr.png' }
   };
   const FINAL_REFLECTION_QUESTION = 'そなたとは正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？';
+  const COLOR_GRAPH_MIN = -10;
+  const COLOR_GRAPH_MAX = 50;
+
+  function colorGraphWidth(score) {
+    const normalized = (Number(score) - COLOR_GRAPH_MIN) / (COLOR_GRAPH_MAX - COLOR_GRAPH_MIN) * 100;
+    return Math.max(0, Math.min(100, normalized));
+  }
 
   const defaultState = () => ({
     schemaVersion: 7,
@@ -547,7 +554,6 @@
   function renderLeadershipColors(result) {
     if (!result) return '';
     const colors = window.LS_COLORS;
-    const rounded = colors.roundedScores(result.scores);
     const descriptions = {
       W: '可能性・未来をひらく',
       K: '理論・信念を実行へ移す',
@@ -556,9 +562,10 @@
     };
     const bars = colors.MODES.map(mode => {
       const score = result.scores[mode];
+      const visualWidth = colorGraphWidth(score);
       return `<div class="color-score-row color-${mode.toLowerCase()}">
-        <div class="color-score-label"><strong>${esc(colors.MODE_NAMES[mode])}</strong><span>${esc(descriptions[mode])}</span><b>${rounded[mode]}%</b></div>
-        <div class="color-score-track" role="meter" aria-label="${esc(colors.MODE_NAMES[mode])}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${rounded[mode]}"><i style="width:${score.toFixed(4)}%"></i></div>
+        <div class="color-score-label"><strong>${esc(colors.MODE_NAMES[mode])}</strong><span>${esc(descriptions[mode])}</span></div>
+        <div class="color-score-track" role="meter" aria-label="${esc(colors.MODE_NAMES[mode])}" aria-valuemin="${COLOR_GRAPH_MIN}" aria-valuemax="${COLOR_GRAPH_MAX}" aria-valuenow="${score.toFixed(4)}"><i style="width:${visualWidth.toFixed(4)}%"></i></div>
       </div>`;
     }).join('');
     const comment = colors.buildComment(result);
@@ -575,9 +582,7 @@
   function buildColorCopyBlock(result) {
     if (!result) return '';
     const colors = window.LS_COLORS;
-    const rounded = colors.roundedScores(result.scores);
-    const lines = colors.MODES.map(mode => `・${colors.MODE_NAMES[mode]}：${rounded[mode]}%`).join('\n');
-    return `\n\n【そなたのリーダーシップの彩り】\n${lines}\n\n${colors.buildComment(result)}\n\nこの彩りは、今回選択した回答に含まれる4モードの要素を可視化したものであり、性格・能力・適性・フロントモードを測定するものではありません。\n\n【最後の問い】\n${FINAL_REFLECTION_QUESTION}`;
+    return `\n\n【そなたのリーダーシップの彩り】\n${colors.buildComment(result)}\n\nこの彩りは、今回選択した回答に含まれる4モードの要素を可視化したものであり、性格・能力・適性・フロントモードを測定するものではありません。\n\n【最後の問い】\n${FINAL_REFLECTION_QUESTION}`;
   }
 
   function buildCopyText() {
@@ -599,7 +604,7 @@
     const colorResult = calculateColorResult();
     const conflictTags = DATA.conflicts.map((c,i) => `<span class="tag">${esc(c.title)}：${esc(a.conflicts[i])}</span>`).join('');
     app.innerHTML = `${topbar(100, 'COMPLETE')}<main class="panel result">
-      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1><div class="declaration">${esc(buildDeclaration())}</div>${renderLeadershipColors(colorResult)}<div class="result-actions"><button class="primary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div></section>
+      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1><div class="declaration">${esc(buildDeclaration())}</div>${renderLeadershipColors(colorResult)}<div class="result-actions"><button class="primary" data-action="save-image">画像で保存</button><button class="secondary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div></section>
       <section class="result-body">
         <div class="result-reflection">
           ${dialogue('refrem', '世の中には、そなたとは正反対のリーダーシップを発揮する者もおるのじゃ。\n\nさて、ここで問いじゃ。')}
@@ -781,6 +786,181 @@
     }
   }
 
+  function wrapCanvasText(context, text, maxWidth) {
+    const lines = [];
+    let line = '';
+    Array.from(String(text)).forEach(char => {
+      const candidate = line + char;
+      if (line && context.measureText(candidate).width > maxWidth) {
+        lines.push(line);
+        line = char;
+      } else {
+        line = candidate;
+      }
+    });
+    if (line) lines.push(line);
+    return lines.length ? lines : [''];
+  }
+
+  function roundedRectPath(context, x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2);
+    context.beginPath();
+    context.moveTo(x + r, y);
+    context.arcTo(x + width, y, x + width, y + height, r);
+    context.arcTo(x + width, y + height, x, y + height, r);
+    context.arcTo(x, y + height, x, y, r);
+    context.arcTo(x, y, x + width, y, r);
+    context.closePath();
+  }
+
+  async function saveResultImage() {
+    const result = calculateColorResult();
+    if (!result) {
+      showToast('画像を作成できませんでした');
+      return;
+    }
+    try {
+      await document.fonts?.ready;
+      const colorLogic = window.LS_COLORS;
+      const modeDescriptions = {
+        W: '可能性・未来をひらく',
+        K: '理論・信念を実行へ移す',
+        N: '関係を育み、協力する',
+        A: '状況を洞察し、場を整備する'
+      };
+      const width = 1200;
+      const margin = 82;
+      const contentWidth = width - margin * 2;
+      const measureCanvas = document.createElement('canvas');
+      const measure = measureCanvas.getContext('2d');
+      measure.font = '700 34px "Noto Sans JP", sans-serif';
+      const declarationParagraphs = buildDeclaration().split(/\n{2,}/).map(paragraph => wrapCanvasText(measure, paragraph, contentWidth));
+      const declarationHeight = declarationParagraphs.reduce((sum, lines) => sum + lines.length * 57, 0) + (declarationParagraphs.length - 1) * 26;
+      const disclaimer = '今回の選択に現れた彩りです。性格や能力、適性、フロントモードを判定するものではありません。';
+      measure.font = '500 21px "Noto Sans JP", sans-serif';
+      const disclaimerLines = wrapCanvasText(measure, disclaimer, contentWidth - 48);
+      const height = Math.ceil(80 + 42 + 92 + 42 + declarationHeight + 90 + 70 + colorLogic.MODES.length * 112 + 68 + disclaimerLines.length * 36 + 112);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+
+      const background = context.createLinearGradient(0, 0, width, height);
+      background.addColorStop(0, '#071722');
+      background.addColorStop(.48, '#0c1821');
+      background.addColorStop(1, '#201109');
+      context.fillStyle = background;
+      context.fillRect(0, 0, width, height);
+      context.strokeStyle = '#d1a64f';
+      context.lineWidth = 3;
+      roundedRectPath(context, 28, 28, width - 56, height - 56, 18);
+      context.stroke();
+
+      let y = 82;
+      context.fillStyle = '#f0cb78';
+      context.font = '700 22px "DotGothic16", "Noto Sans JP", sans-serif';
+      context.letterSpacing = '3px';
+      context.fillText('RIESM™  INNER COMPASS', margin, y);
+      y += 76;
+      context.fillStyle = '#fff9e7';
+      context.font = '700 66px "DotGothic16", "Noto Sans JP", sans-serif';
+      context.letterSpacing = '0px';
+      context.fillText('私のリーダーシップ', margin, y);
+      y += 42;
+      context.strokeStyle = 'rgba(232,197,128,.55)';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(margin, y);
+      context.lineTo(width - margin, y);
+      context.stroke();
+      y += 58;
+
+      context.fillStyle = '#fffdf5';
+      context.font = '700 34px "Noto Sans JP", sans-serif';
+      declarationParagraphs.forEach((lines, paragraphIndex) => {
+        lines.forEach(line => {
+          context.fillText(line, margin, y);
+          y += 57;
+        });
+        if (paragraphIndex < declarationParagraphs.length - 1) y += 26;
+      });
+
+      y += 40;
+      context.strokeStyle = 'rgba(232,197,128,.4)';
+      context.beginPath();
+      context.moveTo(margin, y);
+      context.lineTo(width - margin, y);
+      context.stroke();
+      y += 58;
+      context.fillStyle = '#f0cb78';
+      context.font = '700 20px "DotGothic16", "Noto Sans JP", sans-serif';
+      context.fillText('RIESM™ LEADERSHIP COLORS', margin, y);
+      y += 50;
+      context.fillStyle = '#fff9e7';
+      context.font = '700 40px "DotGothic16", "Noto Sans JP", sans-serif';
+      context.fillText('私のリーダーシップの彩り', margin, y);
+      y += 58;
+
+      colorLogic.MODES.forEach(mode => {
+        const modeColor = colorLogic.MODE_COLORS[mode];
+        context.fillStyle = modeColor;
+        context.font = '700 28px "DotGothic16", "Noto Sans JP", sans-serif';
+        context.fillText(colorLogic.MODE_NAMES[mode], margin, y);
+        const nameWidth = context.measureText(colorLogic.MODE_NAMES[mode]).width;
+        context.fillStyle = '#c8c0b6';
+        context.font = '500 22px "Noto Sans JP", sans-serif';
+        context.fillText(modeDescriptions[mode], margin + nameWidth + 24, y);
+        y += 22;
+        context.fillStyle = 'rgba(0,0,0,.62)';
+        roundedRectPath(context, margin, y, contentWidth, 25, 13);
+        context.fill();
+        context.strokeStyle = 'rgba(255,255,255,.27)';
+        context.lineWidth = 2;
+        context.stroke();
+        context.fillStyle = modeColor;
+        roundedRectPath(context, margin, y, Math.max(8, contentWidth * colorGraphWidth(result.scores[mode]) / 100), 25, 13);
+        context.fill();
+        y += 82;
+      });
+
+      y += 4;
+      context.fillStyle = 'rgba(0,0,0,.35)';
+      roundedRectPath(context, margin, y, contentWidth, disclaimerLines.length * 36 + 48, 10);
+      context.fill();
+      context.strokeStyle = 'rgba(209,166,79,.45)';
+      context.stroke();
+      y += 38;
+      context.fillStyle = '#cfc7bc';
+      context.font = '500 21px "Noto Sans JP", sans-serif';
+      disclaimerLines.forEach(line => {
+        context.fillText(line, margin + 24, y);
+        y += 36;
+      });
+      y += 52;
+      context.fillStyle = '#d7c397';
+      context.font = '700 22px "DotGothic16", "Noto Sans JP", sans-serif';
+      context.textAlign = 'center';
+      context.fillText('『内なる羅針盤』の魔法　～リーダーシップの彩りを探ろう～', width / 2, y);
+      context.textAlign = 'left';
+
+      const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('PNG creation failed')), 'image/png'));
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const date = new Date();
+      const stamp = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('');
+      link.href = url;
+      link.download = `内なる羅針盤-私のリーダーシップ-${stamp}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      showToast('結果画像を保存しました');
+    } catch (error) {
+      console.warn('結果画像を作成できませんでした:', error);
+      showToast('画像を作成できませんでした');
+    }
+  }
+
   async function copyReflectionQuestions() {
     const text = `私のリーダーシップ 振り返りシート\n\nQ1. ワークを始めたときと比べて、自分のリーダーシップに対する考え方は変わりましたか？\n\nQ2. 自分とは異なるリーダーシップを持つ人に対して、どのように関わりたいですか？\n\nQ3. 明日から、ムレのタメにどんな小さな一歩を踏み出したいですか？`;
     try {
@@ -835,6 +1015,7 @@
     else if (action === 'back') back();
     else if (action === 'restart') restart();
     else if (action === 'review') { state.page = 2; saveState(); render(); }
+    else if (action === 'save-image') saveResultImage();
     else if (action === 'copy') copyResult();
     else if (action === 'copy-reflection') copyReflectionQuestions();
     else if (action === 'print') window.print();
