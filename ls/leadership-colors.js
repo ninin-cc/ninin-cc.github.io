@@ -12,6 +12,7 @@
   const VERSION = '0.2';
   const MODES = ['W', 'K', 'N', 'A'];
   const MODE_NAMES = { W: 'ワンダー', K: 'キーパー', N: 'ナーチャー', A: 'アダプター' };
+  const MODE_COLOR_NAMES = { W: 'オレンジ', K: 'ネイビー', N: 'ピンク', A: '水色' };
   const MODE_COLORS = { W: '#ED922E', K: '#294B78', N: '#DC86A7', A: '#65B9D8' };
   const STEP_WEIGHTS = { future: 0.20, value: 0.25, action: 0.35, conflict: 0.15, firstStep: 0.05 };
   const THRESHOLD = 8;
@@ -230,9 +231,9 @@
 
   const MODE_SENTENCES = {
     W: '新しい可能性を見つけ、今までにないものを生み出し、ムレの未来を切り拓こうとする意思が感じられるぞ。',
-    K: '情報や根拠を集め、計画を立て、ムレが確実に進めるようにしようとする意思が感じられるぞ。\n\nムレが進むタメの道筋を整えることも、大切なリーダーシップなのじゃよ。',
+    K: '情報や根拠を集め、計画を立て、ムレが確実に進めるようにしようとする意思が感じられるぞ。',
     N: '仲間の気持ちに関心を向け、一人ひとりの成長を支え、その力を引き出そうとする意思が感じられるぞ。',
-    A: 'ムレの内外の状況を捉え、必要な環境や資源を整え、仲間が円滑に活動できるようにしようとする意思が感じられるぞ。\n\n皆が力を発揮できる環境を整えることも、大切なリーダーシップなのじゃよ。'
+    A: 'ムレの内外の状況を捉え、必要な環境や資源を整え、仲間が円滑に活動できるようにしようとする意思が感じられるぞ。'
   };
 
   const MODE_SHORT = {
@@ -243,24 +244,20 @@
   };
 
   function buildComment(result) {
-    let text = 'ほっほっほ。\n\n';
     if (result.pattern === 'balanced') {
-      text += 'そなたが選んだリーダーシップには、四つのモードの彩りが比較的均等に現れておるようじゃのぅ。\n\n可能性を生み出すこと、計画と根拠を整えること、人を育み支えること、環境を整備すること。そのどれもを組み合わせようとする意思が感じられるぞ。';
+      return 'そなたが選んだリーダーシップには、オレンジ、ネイビー、ピンク、水色の彩りが比較的均等に現れておるようじゃのぅ。\n\n可能性を生み出すこと、計画と根拠を整えること、人を育み支えること、環境を整備すること。そのどれもを組み合わせようとする意思が感じられるぞ。';
     } else if (result.pattern === 'mixed') {
-      const names = result.leadingModes.map(mode => MODE_NAMES[mode]).join('と');
+      const names = result.leadingModes.map(mode => MODE_COLOR_NAMES[mode]).join('と');
       const workings = result.leadingModes.map(mode => MODE_SHORT[mode]).join('と、');
-      text += `そなたが選んだリーダーシップには、${names}の彩りが比較的濃く現れておるようじゃのぅ。\n\n${workings}を組み合わせようとする意思が感じられるぞ。`;
-    } else {
-      const mode = result.leadingModes[0];
-      text += `そなたが選んだリーダーシップには、${MODE_NAMES[mode]}の彩りが濃く現れておるようじゃのぅ。\n\n${MODE_SENTENCES[mode]}`;
+      return `そなたが選んだリーダーシップには、${names}の彩りが比較的濃く現れておるようじゃのぅ。\n\n${workings}を組み合わせようとする意思が感じられるぞ。`;
     }
-    text += '\n\nじゃが、これはそなた自身のモードを決めるものではないぞ。\n\n今、そなたが発揮したいと考えておるリーダーシップの彩りなのじゃよ。';
-    return text;
+    const mode = result.leadingModes[0];
+    return `そなたが選んだリーダーシップには、${MODE_COLOR_NAMES[mode]}の彩りが濃く現れておるようじゃのぅ。\n\n${MODE_SENTENCES[mode]}`;
   }
 
   validateConfiguration();
   window.LS_COLORS = {
-    VERSION, MODES, MODE_NAMES, MODE_COLORS, WEIGHTS, STEP_WEIGHTS, THRESHOLD,
+    VERSION, MODES, MODE_NAMES, MODE_COLOR_NAMES, MODE_COLORS, WEIGHTS, STEP_WEIGHTS, THRESHOLD,
     calculate, classify, roundedScores, buildComment, resolveId
   };
 })();

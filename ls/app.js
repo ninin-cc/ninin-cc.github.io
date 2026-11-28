@@ -222,7 +222,15 @@
     return '<div class="color-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
   }
 
-  function welcomeDetails() {
+  function welcomeDetails(activeIndex = 0) {
+    const pageTitles = [
+      '人間はなぜムレをつくるのじゃろう？',
+      'ムレをより良くするとは？',
+      'ムレの中にもムレがある',
+      'ムレを導くのは、先頭に立つ者だけ？',
+      'おぬしは、どうしたいのじゃ？'
+    ];
+    const pageTitle = pageTitles[activeIndex] || pageTitles[0];
     return `<section class="welcome-details" aria-labelledby="details-title">
       <div class="details-heading">
         <div class="lore-narrator" aria-label="語り手 リフレム">
@@ -230,15 +238,14 @@
           <span>リフレム</span>
         </div>
         <div class="details-title-copy">
-          <h2 id="details-title">ムレとリーダーシップについて</h2>
+          <h2 id="details-title">${esc(pageTitle)}</h2>
         </div>
         <span class="lore-heading-balance" aria-hidden="true"></span>
       </div>
 
       <article class="lore-section">
         <div class="lore-number">01</div>
-        <h3>人間はなぜムレをつくるのじゃろう？</h3>
-        <p>人間は、ずっと昔からムレをつくって生きてきたのじゃ。</p>
+        <h3>人間は、ずっと昔からムレをつくって生きてきたのじゃ。</h3>
         <p>仲間と一緒に食べ物を探し、危険から身を守り、困ったときには助け合う。</p>
         <p>一人ではできぬことも、ムレをつくることで、できるようになるのじゃよ。</p>
         <p>それは現代でも変わらんのじゃ。</p>
@@ -247,8 +254,7 @@
 
       <article class="lore-section">
         <div class="lore-number">02</div>
-        <h3>ムレをより良くするとは？</h3>
-        <p>RIESM<span class="tm-mark" aria-hidden="true">™</span>では、『リーダーシップ』とは『ムレ』をより良くするもの、と定義しておるのじゃが……。</p>
+        <h3>RIESM<span class="tm-mark" aria-hidden="true">™</span>では、『リーダーシップ』とは『ムレ』をより良くするもの、と定義しておるのじゃが……。</h3>
         <p>さて、ムレにとって「より良い状態」とは、どんな状態なのじゃろうか？</p>
         <p>昔の人間であれば、食べ物が十分に得られること、安全な場所が確保されること、仲間と助け合いながら生きていけることじゃった。</p>
         <p>現代のビジネスに置き換えてみるとどうじゃろう。</p>
@@ -265,8 +271,7 @@
 
       <article class="lore-section">
         <div class="lore-number">03</div>
-        <h3>ムレの中にもムレがある</h3>
-        <p>ところで、おぬしはいくつのムレに所属しておるかのぅ？</p>
+        <h3>ところで、おぬしはいくつのムレに所属しておるかのぅ？</h3>
         <p>例えば……こういうこともあるのぉ。</p>
         <p>課というムレに所属しながら、部というムレにも、本部というムレにも、会社というムレにも所属する。</p>
         <p>そうじゃ。ムレの中にムレがあり、その中にもまたムレがあるのじゃ。</p>
@@ -296,7 +301,6 @@
         <h3>ムレを導く様々な方法</h3>
         <p>さて…。</p>
         <p>リーダーシップと聞くと、ムレの先頭に立ち、仲間を引っ張っていく姿を思い浮かべるかもしれんのぅ。</p>
-        <p>じゃが、ムレを導くのは、先頭に立つ者だけなのじゃろうか？</p>
         <p>後ろから仲間の背中を押す者もおる。横に並んで、共に歩む者もおる。仲間が安心して歩けるように、道を整える者もおる。</p>
         <p>まだ誰も知らぬ、新しい道を見つけてくる者もおる。仲間に知恵を授ける者も、疲れた仲間を支える者もおる。</p>
         <figure class="concept-figure guidance-figure" aria-label="前、後ろ、横、内側という四つの位置からムレを導く方法。">
@@ -316,8 +320,7 @@
 
       <article class="lore-section">
         <div class="lore-number">05</div>
-        <h3>おぬしは、どうしたいのじゃ？</h3>
-        <p>さて、おぬしが今、一番大切にしたいムレは何じゃろう？</p>
+        <h3>さて、おぬしが今、一番大切にしたいムレは何じゃろう？</h3>
         <p>そして、今おぬしが所属しているムレを、これからどうしたいのじゃろう？</p>
         <p>何を守りたいのか。何を変えたいのか。何を生み出したいのか。そして、そのタメに、おぬし自身は何をしたいのか。</p>
         <p>このワークでは、いくつかの選択を重ねながら、おぬし自身の意思を少しずつ明らかにしていくぞ。</p>
@@ -341,20 +344,23 @@
       </div>
 
       <section class="quick-guide" aria-label="最初に知っておきたいこと">
-        ${dialogue('refrem', 'さて…\n\nおぬしは、どの『ムレ』を、『どうしたい』のかのぅ？\nその答えは、誰かが外から与えるものではない。すでにおぬしの中にある「内なる羅針盤」が知っておるのじゃ。')}
+        ${dialogue('refrem', '今日観てみるのは、おぬしの『リーダーシップ』の彩りじゃ。')}
         <div class="definition-grid">
-          <article class="definition-card definition-mure">
-            <span class="definition-icon" aria-hidden="true">♟</span>
-            <h2>『ムレ』とは？</h2>
-            <p>人間は、互いに助け合いながら生きるタメに、ムレをつくるのじゃ。</p>
-            <p>このワークでは、会社、本部、部、課、チームなど、ビジネスにおいて人が集まり、共に活動する集団を「ムレ」と呼ぶぞ。</p>
-          </article>
           <article class="definition-card definition-leadership">
             <span class="definition-icon" aria-hidden="true">⚑</span>
             <h2>『リーダーシップ』とは？</h2>
             <p>ムレの維持・存続・発展を目的として、そのムレをより良い状態へと導く働きかけのことじゃ。</p>
             <p>つまり、先頭に立つことだけではない。後ろから支えることも、並んで共に歩むこと、内側から働きかける事もリーダーシップなのじゃよ。</p>
           </article>
+          <article class="definition-card definition-mure">
+            <span class="definition-icon" aria-hidden="true">♟</span>
+            <h2>『ムレ』とは？</h2>
+            <p>人間は、互いに助け合いながら生きるタメに、ムレをつくるのじゃ。</p>
+            <p>このワークでは、会社、本部、部、課、チームなど、ビジネスにおいて人が集まり、共に活動する集団を「ムレ」と呼ぶぞ。</p>
+          </article>
+        </div>
+        <div class="quick-guide-followup">
+          ${dialogue('refrem', 'さて…\nおぬしは、どの『ムレ』を、『どうしたい』のかのぅ？')}
         </div>
       </section>
 
@@ -390,7 +396,7 @@
     const index = Math.max(0, Math.min(4, Number(state.lorePage) || 0));
     state.lorePage = index;
     app.innerHTML = `${topbar(0, `説明 ${index + 1} / 05`)}<main class="panel lore-reader"><div class="content">
-      ${welcomeDetails()}
+      ${welcomeDetails(index)}
       <div class="lore-pager" aria-label="説明ページ">
         <div class="lore-dots" aria-hidden="true">${Array.from({ length: 5 }, (_, i) => `<i class="${i === index ? 'active' : ''}"></i>`).join('')}</div>
         <div class="nav-row">
@@ -405,17 +411,16 @@
 
   function renderIntro() {
     app.innerHTML = `${topbar(2, 'PROLOGUE')}<main class="panel"><div class="content">
-      ${colorMarks()}
-      ${dialogue('refrem', 'ほっほっほ。\n誰しも、心の中に一つの羅針盤を持っておるのじゃ。\n\nじゃが、その羅針盤は北を指すものではない。\n\nおぬしが何を大切にしたいのか。\nどのムレを、どうしたいのか。\nそして、そのタメに何をしたいのか。\n\nおぬし自身の意思を指し示す羅針盤なのじゃよ。\n今日は、その羅針盤を一緒にのぞいてみようかのぅ。')}
-      ${dialogue('haruka', 'できるかどうかより、まず「どうしたいか」を選んでみましょう！')}
+      ${dialogue('refrem', '誰しも、心の中に羅針盤を持っておるのじゃ。\n\nおぬしが何を大切にしたいのか。\nどのムレを、どうしたいのか。\nそして、そのタメに何をしたいのか。\n\nおぬし自身の意思を指し示す羅針盤なのじゃよ。\n今日は、その羅針盤を一緒にのぞいてみようかのぅ。')}
+      ${dialogue('haruka', 'できるかどうかより、まず「どうしたいか」を選んでみましょう！♪')}
       <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next">はじめる</button></div>
     </div></main>`;
   }
 
   const screens = [
-    { key: 'groupFirst', step: 1, type: 'single', title: 'あなたが今、一番大切にしたいムレは何ですか？', note: 'プライベートではなく、ビジネスにおいて考えてください。', options: () => DATA.groups, who: 'refrem', talk: 'ムレの大きさに優劣はないぞい。おぬしの心が今、どこへ向いておるか……直感で選んでみるのじゃ。' },
-    { key: 'directGroup', step: 1, type: 'single', title: 'あなたが今、直接所属している最小単位のムレは何ですか？', note: 'この回答は評価には使いません。これからの問いを考えるための足場にします。', options: () => DATA.directGroups, who: 'haruka', talk: '今、直接所属している一番小さなムレを選んでくださいね。' },
-    { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: '今のムレを、これからどうしたいですか？', note: '気になるものを、必ず3つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を3つ選ぶのじゃ。' },
+    { key: 'directGroup', step: 1, type: 'single', title: 'あなたが今、直接所属している最小単位のムレは何ですか？', note: 'プライベートではなく、ビジネスにおいて考えてください。', options: () => DATA.directGroups, who: 'haruka', talk: '今、直接所属している一番小さなムレを選んでくださいね。' },
+    { key: 'groupFirst', step: 1, type: 'single', title: 'あなたが今、一番大切にしたいムレは何ですか？', note: '', options: () => DATA.groups, who: 'refrem', talk: 'ムレの大きさに優劣はないぞい。おぬしの心が今、どこへ向いておるか……直感で選んでみるのじゃ。' },
+    { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: 'そのムレを、これからどうしたいですか？', note: '気になるものを、必ず3つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を3つ選ぶのじゃ。' },
     { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => state.answers.futures, who: 'haruka', talk: 'その中から、一番望んでいる未来を選んでくださいね。' },
     { key: 'values5', step: 3, type: 'multi', min: 5, max: 5, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず5つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'まずは5つ選んでくださいね。' },
     { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ5つの中から、今のあなたが特に守り育てたい価値を2つ選びます。', options: () => state.answers.values5, who: 'refrem', talk: '一つに絞る必要はないぞい。今のおぬしにとって特に大切な二つを選ぶのじゃ。' },
@@ -477,7 +482,7 @@
         ${dialogue(meta.who, meta.talk)}
         <div class="step-label">STEP ${String(meta.step).padStart(2,'0')}　${esc(step.title)}</div>
         <h1 class="question-title">${esc(meta.title)}</h1>
-        <p class="question-note">${esc(meta.note)}</p>
+        ${meta.note ? `<p class="question-note">${esc(meta.note)}</p>` : ''}
         ${statusTop}
         <div class="choice-grid${gridClass}">${optionHtml}</div>
         ${otherEntry}
@@ -544,7 +549,6 @@
       <div class="color-score-list">${bars}</div>
       ${dialogue('refrem', comment)}
       <p class="colors-disclaimer">この彩りは、今回のワークで選択された回答に含まれるRIESM<span class="tm-mark" aria-hidden="true">™</span>の4モードの要素を、RIESM独自の概念に基づく試験的な配点ルールで可視化したものです。性格や能力、適性、フロントモードを測定するものではありません。</p>
-      <p class="colors-model">試験的スコアリングモデル：Scoring Model Ver.${esc(result.version)}</p>
     </section>`;
   }
 
@@ -553,7 +557,7 @@
     const colors = window.LS_COLORS;
     const rounded = colors.roundedScores(result.scores);
     const lines = colors.MODES.map(mode => `・${colors.MODE_NAMES[mode]}：${rounded[mode]}%`).join('\n');
-    return `\n\n【そなたのリーダーシップの彩り】\n${lines}\n\n${colors.buildComment(result)}\n\nこの彩りは、今回選択した回答に含まれる4モードの要素を可視化したものであり、性格・能力・適性・フロントモードを測定するものではありません。\nScoring Model Ver.${result.version}\n\n【最後の問い】\n${FINAL_REFLECTION_QUESTION}`;
+    return `\n\n【そなたのリーダーシップの彩り】\n${lines}\n\n${colors.buildComment(result)}\n\nこの彩りは、今回選択した回答に含まれる4モードの要素を可視化したものであり、性格・能力・適性・フロントモードを測定するものではありません。\n\n【最後の問い】\n${FINAL_REFLECTION_QUESTION}`;
   }
 
   function buildCopyText() {
@@ -586,7 +590,7 @@
             <p>そなた自身で、ゆっくり考えてみておくれ。</p>
           </section>
         </div>
-        ${dialogue('refrem', 'これは、おぬしを何かの型に決める答えではない。今のおぬしが選んだ、今のおぬしの意思じゃ。大切に持ち帰るのじゃぞ。')}
+        ${dialogue('haruka', 'この下に書いてあるのは、あなたが選んだ選択肢たちです！\n時折ゆっくり見返したり、またこのアプリをやってみてくださいね✨')}
         <div class="result-card first-step"><h2>私の最初の一歩</h2><p>${esc(a.firstStep)}。</p></div>
         <div class="result-card"><h2>葛藤場面で選んだこと</h2><p style="margin-bottom:12px">一貫性や能力を評価するものではありません。場面ごとに、何を守ろうとしたかを振り返る材料です。</p><div class="tags">${conflictTags}</div></div>
         <div class="result-card"><h2>私が大切にしたい価値</h2><div class="tags">${a.values2.map(v => `<span class="tag">${esc(v)}</span>`).join('')}</div></div>
