@@ -105,10 +105,10 @@ window.LS_WORKSHOP_HTML = `
         <li>その働きかけができたら、どんな未来になりそうですか？</li>
       </ul>
       <div class="riesm-modes" aria-label="RIESMの4つの彩り">
-        <div class="wonder"><strong>ワンダー</strong><span>可能性を生み出す</span></div>
-        <div class="keeper"><strong>キーパー</strong><span>計画と根拠を整える</span></div>
-        <div class="nurturer"><strong>ナーチャー</strong><span>人を育み、支える</span></div>
-        <div class="adapter"><strong>アダプター</strong><span>環境を整え、整備する</span></div>
+        <div class="wonder"><strong>ワンダー</strong><span>可能性・未来をひらく</span></div>
+        <div class="keeper"><strong>キーパー</strong><span>理論・信念を実行へ移す</span></div>
+        <div class="nurturer"><strong>ナーチャー</strong><span>関係を育み、協力する</span></div>
+        <div class="adapter"><strong>アダプター</strong><span>状況を洞察し、場を整備する</span></div>
       </div>
       <p class="mode-note">彩りは本人のタイプやフロントモードを判定するものではありません。今回、本人が発揮したいと選んだリーダーシップに含まれる働きかけを表します。</p>
     </article>
@@ -121,7 +121,7 @@ window.LS_WORKSHOP_HTML = `
       <header><span>STEP 05</span><h3>グループワーク②：同じ場面、異なる選択</h3><time>15分</time></header>
       <p class="core-label">このワークショップの核</p>
       <blockquote>アプリの葛藤場面から一つを選び、どの回答を選んだか、なぜそう選んだかを語ります。異なる回答だけでなく、同じ回答を選んだ場合にも、守りたいものや理由が異なることがあります。</blockquote>
-      <p>ファシリテーターは、回答の一致を価値観の一致と決めつけず、選択の背景へ関心を向けます。活動環境や資源を整える回答も、周囲への同調ではなく、ムレが円滑に活動できる状態をつくる能動的な働きかけとして扱います。</p>
+      <p>ファシリテーターは、回答の一致を価値観の一致と決めつけず、選択の背景へ関心を向けます。アダプターの回答は、周囲への同調ではなく、状況を観察・洞察し、変化やリスクを捉え、ムレが活動できる条件を整備する能動的な働きかけとして扱います。</p>
       <div class="refrem-question">
         <span>リフレムからの問い</span>
         <strong>正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？</strong>
@@ -142,13 +142,13 @@ window.LS_WORKSHOP_HTML = `
         <li>異なるリーダーシップを、ムレのタメに生かすにはどうしたらよいか。</li>
       </ul>
       <div class="riesm-modes" aria-label="RIESMの4つの彩り">
-        <div class="wonder"><strong>ワンダー</strong><span>新しい施策や仕事の方法を考える</span></div>
-        <div class="keeper"><strong>キーパー</strong><span>必要な根拠を集め、実行計画を立てる</span></div>
-        <div class="nurturer"><strong>ナーチャー</strong><span>仲間の状態を把握し、成長や挑戦を支える</span></div>
-        <div class="adapter"><strong>アダプター</strong><span>必要な資源や設備、活動環境を整備する</span></div>
+        <div class="wonder"><strong>ワンダー</strong><span>新しい可能性や未来を描く</span></div>
+        <div class="keeper"><strong>キーパー</strong><span>信念を方針・計画・実行へつなぐ</span></div>
+        <div class="nurturer"><strong>ナーチャー</strong><span>対話し、協力できる関係を育む</span></div>
+        <div class="adapter"><strong>アダプター</strong><span>状況を洞察し、環境や資源を整備する</span></div>
       </div>
-      <p class="mode-note">これらは働きかけの例であり、結果に基づいて参加者へ役割を割り当てるものではありません。アダプターは周囲に従う人ではなく、環境そのものへ能動的に働きかける彩りです。</p>
-      <blockquote>新しい可能性を生み出す人がいる。その可能性を実現するタメの根拠や計画を整える人がいる。仲間を育み、その力を引き出す人がいる。そして、皆が力を発揮できる環境を整える人がいる。<br><br>どれも、ムレをより良い状態へと導くリーダーシップです。すべてを一人で担う必要はありません。異なる働きかけを組み合わせることで、ムレの維持・存続・発展につながるのです。</blockquote>
+      <p class="mode-note">これらは働きかけの例であり、結果に基づいて参加者へ役割を割り当てるものではありません。アダプターは周囲に従う人ではなく、観察と洞察によって状況を捉え、活動条件へ能動的に働きかける彩りです。</p>
+      <blockquote>新しい可能性と未来を描く人がいる。理論や信念を、計画と実行へつなぐ人がいる。関係を育み、協力を生み出す人がいる。そして、状況を観察・洞察し、皆が活動できる条件を整備する人がいる。<br><br>どれも、ムレをより良い状態へと導くリーダーシップです。すべてを一人で担う必要はありません。異なる働きかけを組み合わせることで、ムレの維持・存続・発展につながるのです。</blockquote>
       <blockquote>自分はどうしたいのか。相手はどうしたいのか。そして、ムレのタメに一緒に何ができるのか。そのことを考えるのも、リーダーシップです。</blockquote>
     </article>
 

@@ -10,7 +10,7 @@
   const FINAL_REFLECTION_QUESTION = 'そなたとは正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？';
 
   const defaultState = () => ({
-    schemaVersion: 6,
+    schemaVersion: 7,
     page: 0,
     resumePage: null,
     lorePage: null,
@@ -68,6 +68,26 @@
           restored.migrationNotice = '彩り算出をVer.0.2へ更新しました。以前の回答へ誤った配点を適用しないため、続きから始める場合はSTEP03「価値を選ぶ」から再回答してください。';
         }
         restored.schemaVersion = 6;
+      }
+      if (savedSchema < 7) {
+        const hasOldScoredAnswers = [
+          restored.answers.futures, restored.answers.values5, restored.answers.values2,
+          restored.answers.actions6, restored.answers.actions3, restored.answers.conflicts
+        ].some(value => Array.isArray(value) && value.length) || restored.answers.futurePrimary || restored.answers.actionPrimary || restored.answers.firstStep;
+        if (hasOldScoredAnswers) {
+          restored.answers.futures = [];
+          restored.answers.futurePrimary = '';
+          restored.answers.values5 = [];
+          restored.answers.values2 = [];
+          restored.answers.actions6 = [];
+          restored.answers.actions3 = [];
+          restored.answers.actionPrimary = '';
+          restored.answers.conflicts = [];
+          restored.answers.firstStep = '';
+          returnPage = 4;
+          restored.migrationNotice = '4つの彩りの定義と選択肢をVer.0.3へ更新しました。以前の回答へ異なる配点を適用しないため、続きから始める場合はSTEP02「未来を選ぶ」から再回答してください。';
+        }
+        restored.schemaVersion = 7;
       }
       ['groupFirst', 'groupFinal'].forEach(key => {
         if (restored.answers[key] === '会社を越えたビジネス上のムレ') {
@@ -423,8 +443,8 @@
     { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: 'そのムレを、これからどうしたいですか？', note: '気になるものを、必ず3つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を3つ選ぶのじゃ。' },
     { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => state.answers.futures, who: 'haruka', talk: 'その中から、一番望んでいる未来を選んでくださいね。' },
     { key: 'values5', step: 3, type: 'multi', min: 5, max: 5, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず5つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'まずは5つ選んでくださいね。' },
-    { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ5つの中から、今のあなたが特に守り育てたい価値を2つ選びます。', options: () => state.answers.values5, who: 'refrem', talk: '一つに絞る必要はないぞい。今のおぬしにとって特に大切な二つを選ぶのじゃ。' },
-    { key: 'actions6', step: 4, type: 'multi', min: 6, max: 6, exact: true, title: 'そのタメに、あなた自身は何をしたいですか？', note: '現在の能力や役職にかかわらず、したい働きかけを必ず6つ選んでください。', options: () => DATA.actions, who: 'refrem', talk: '前に立つだけがリーダーシップではないぞ。可能性を生み出すことも、根拠と計画を整えることも、人を支えることも、環境を整備することも……まずは行いたい働きかけを6つ選ぶのじゃ。' },
+    { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ5つの中から、今のあなたが特に大切にしたい価値を2つ選びます。', options: () => state.answers.values5, who: 'refrem', talk: '一つに絞る必要はないぞい。今のおぬしにとって特に大切な二つを選ぶのじゃ。' },
+    { key: 'actions6', step: 4, type: 'multi', min: 6, max: 6, exact: true, title: 'そのタメに、あなた自身は何をしたいですか？', note: '現在の能力や役職にかかわらず、したい働きかけを必ず6つ選んでください。', options: () => DATA.actions, who: 'refrem', talk: '未来を描くことも、信念を実行へ移すことも、仲間と協力することも、状況を洞察して場を整備することも……すべてリーダーシップじゃ。まずは行いたい働きかけを6つ選ぶのじゃ。' },
     { key: 'actions3', step: 4, type: 'multi', min: 3, max: 3, exact: true, title: '特に行いたいことを、3つ選んでください。', note: '先ほどの選択から、あなたが力を注ぎたい働きかけを絞ります。', options: () => state.answers.actions6, who: 'haruka', talk: 'その中から、特に行いたい3つを選んでくださいね。' },
     { key: 'actionPrimary', step: 4, type: 'single', title: '最も行いたい働きかけは、どれですか？', note: '今のあなたの意思に、最も近いものを一つ選びます。', options: () => state.answers.actions3, who: 'refrem', talk: 'これが、今のおぬしのリーダーシップの中心になるのじゃ。' }
   ];
@@ -529,10 +549,10 @@
     const colors = window.LS_COLORS;
     const rounded = colors.roundedScores(result.scores);
     const descriptions = {
-      W: '可能性を生み出す',
-      K: '計画と根拠を整える',
-      N: '人を育み、支える',
-      A: '環境を整え、整備する'
+      W: '可能性・未来をひらく',
+      K: '理論・信念を実行へ移す',
+      N: '関係を育み、協力する',
+      A: '状況を洞察し、場を整備する'
     };
     const bars = colors.MODES.map(mode => {
       const score = result.scores[mode];

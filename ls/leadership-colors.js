@@ -1,7 +1,7 @@
 /**
  * 『内なる羅針盤』の魔法
  * リーダーシップの彩り算出ロジック
- * Scoring Model Ver.0.2
+ * Scoring Model Ver.0.3
  *
  * 性格・能力・適性・フロントモードを判定するものではない。
  * 今回選択された意思に含まれる彩りを可視化する。
@@ -9,7 +9,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.2';
+  const VERSION = '0.3';
   const MODES = ['W', 'K', 'N', 'A'];
   const MODE_NAMES = { W: 'ワンダー', K: 'キーパー', N: 'ナーチャー', A: 'アダプター' };
   const MODE_COLOR_NAMES = { W: 'オレンジ', K: 'ネイビー', N: 'ピンク', A: '水色' };
@@ -21,100 +21,118 @@
   // すべて安定IDへひもづけ、表示順や文言変更による採点ずれを防ぐ。
   const WEIGHTS = {
     futures: {
-      future_maintain: [0, 3, 0, 1],
-      future_stabilize: [0, 3, 0, 1],
-      future_strengthen: [1, 1, 2, 0],
       future_expand: [3, 0, 0, 1],
-      future_transform: [3, 0, 0, 1],
-      future_optimize: [0, 2, 0, 2],
-      future_integrate: [1, 1, 0, 2],
-      future_complete: [1, 1, 0, 2]
+      future_transform: [3, 1, 0, 0],
+      future_new_value: [3, 0, 1, 0],
+      future_new_field: [4, 0, 0, 0],
+      future_align_principles: [0, 3, 1, 0],
+      future_execute_plan: [0, 3, 0, 1],
+      future_improve_performance: [1, 3, 0, 0],
+      future_complete_role: [0, 4, 0, 0],
+      future_cooperate: [0, 0, 3, 1],
+      future_respect: [0, 1, 3, 0],
+      future_growth: [1, 0, 3, 0],
+      future_external_cooperation: [0, 0, 4, 0],
+      future_stabilize: [0, 1, 0, 3],
+      future_resources: [0, 0, 1, 3],
+      future_flexible: [1, 0, 0, 3],
+      future_reorganize: [0, 0, 0, 4]
     },
     values: {
-      value_direction: [2, 2, 0, 0],
-      value_results: [1, 2, 0, 1],
+      value_possibility: [4, 0, 0, 0],
+      value_future: [4, 0, 0, 0],
+      value_challenge: [3, 0, 0, 1],
+      value_creation: [3, 0, 1, 0],
+      value_expansion: [3, 1, 0, 0],
+      value_principles: [0, 4, 0, 0],
+      value_execution: [0, 4, 0, 0],
       value_evidence: [0, 3, 0, 1],
-      value_plan_certainty: [0, 3, 0, 1],
-      value_resources: [0, 1, 0, 3],
-      value_work_environment: [0, 0, 1, 3],
-      value_atmosphere: [0, 0, 3, 1],
-      value_stability: [0, 2, 2, 0],
-      value_health: [0, 1, 3, 0],
-      value_cooperation: [0, 0, 2, 2],
+      value_results: [1, 3, 0, 0],
+      value_expertise: [0, 3, 1, 0],
+      value_trust: [0, 0, 4, 0],
+      value_cooperation: [0, 0, 4, 0],
+      value_respect: [0, 1, 3, 0],
       value_growth: [1, 0, 3, 0],
-      value_expertise: [1, 2, 1, 0],
-      value_systems: [0, 3, 0, 1],
-      value_possibility: [3, 0, 0, 1],
-      value_change_response: [1, 0, 0, 3],
-      value_external_relations: [1, 0, 1, 2]
+      value_wellbeing: [0, 0, 3, 1],
+      value_observation: [1, 0, 0, 3],
+      value_risk: [0, 1, 0, 3],
+      value_resources: [0, 0, 1, 3],
+      value_environment: [0, 0, 0, 4],
+      value_stability: [0, 0, 0, 4]
     },
     actions: {
-      action_direction: [2, 2, 0, 0],
-      action_propose: [3, 0, 0, 1],
+      action_discover: [4, 0, 0, 0],
+      action_vision: [4, 0, 0, 0],
+      action_propose: [3, 0, 1, 0],
       action_create: [3, 1, 0, 0],
-      action_model: [1, 1, 1, 1],
       action_challenge: [3, 0, 0, 1],
-      action_evidence: [0, 3, 0, 1],
-      action_plan_risk: [0, 3, 0, 1],
-      action_rules: [0, 3, 0, 1],
-      action_improve_system: [0, 3, 0, 1],
-      action_teach: [0, 1, 3, 0],
-      action_listen: [0, 0, 3, 1],
-      action_support_challenge: [1, 0, 3, 0],
+      action_principles: [0, 4, 0, 0],
+      action_goals: [0, 4, 0, 0],
+      action_plan: [1, 3, 0, 0],
+      action_progress: [0, 3, 0, 1],
+      action_rules: [0, 3, 1, 0],
+      action_listen: [0, 0, 4, 0],
+      action_dialogue: [0, 0, 4, 0],
+      action_cooperate: [0, 1, 3, 0],
+      action_growth: [1, 0, 3, 0],
+      action_connect: [0, 0, 3, 1],
+      action_observe: [0, 0, 0, 4],
+      action_risk: [0, 0, 0, 4],
       action_resources: [0, 1, 0, 3],
       action_environment: [0, 0, 1, 3],
-      action_connect: [0, 0, 2, 2],
-      action_coordinate: [0, 1, 0, 3],
-      action_remove_obstacles: [1, 0, 0, 3],
-      action_bring_resources: [1, 1, 0, 2]
+      action_obstacles: [1, 0, 0, 3]
     },
     conflicts: [
       {
-        keep_member: [0, 3, 0, 1],
-        support_transfer: [1, 0, 2, 1],
-        prepare_transition: [0, 1, 0, 3],
-        ask_member: [0, 0, 3, 1]
+        group_open_possibility: [3, 1, 0, 0],
+        group_plan_transition: [0, 3, 1, 0],
+        group_dialogue: [0, 0, 3, 1],
+        group_prepare_conditions: [1, 0, 0, 3]
       },
       {
-        focus_short_term: [1, 2, 0, 1],
-        reduce_workload: [0, 1, 3, 0],
-        redesign_environment: [0, 1, 1, 2],
-        discuss_policy: [0, 0, 3, 1]
+        health_new_method: [3, 1, 0, 0],
+        health_replan: [0, 3, 1, 0],
+        health_dialogue: [0, 0, 3, 1],
+        health_adjust_environment: [1, 0, 0, 3]
       },
       {
-        keep_method: [0, 3, 0, 1],
-        challenge_method: [3, 0, 0, 1],
-        pilot_with_evidence: [1, 2, 0, 1],
-        prepare_for_trial: [1, 0, 0, 3]
+        stability_challenge: [3, 1, 0, 0],
+        stability_plan_trial: [0, 3, 1, 0],
+        stability_cooperate: [0, 0, 3, 1],
+        stability_prepare: [1, 0, 0, 3]
       },
       {
-        secure_current_results: [0, 3, 0, 1],
-        prioritize_future: [2, 1, 1, 0],
-        reallocate_resources: [0, 1, 0, 3],
-        reprioritize_with_evidence: [0, 2, 1, 1]
+        horizon_prioritize_future: [3, 1, 0, 0],
+        horizon_replan: [0, 3, 1, 0],
+        horizon_dialogue: [0, 0, 3, 1],
+        horizon_reallocate: [1, 0, 0, 3]
       },
       {
-        keep_rule: [0, 3, 0, 1],
-        advance_exception: [3, 0, 0, 1],
-        plan_safe_trial: [2, 2, 0, 0],
-        prepare_safe_environment: [1, 0, 0, 3]
+        rule_advance_possibility: [3, 1, 0, 0],
+        rule_revise_plan: [0, 3, 1, 0],
+        rule_dialogue: [0, 0, 3, 1],
+        rule_prepare_trial: [1, 0, 0, 3]
       },
       {
-        show_own_direction: [2, 2, 0, 0],
-        follow_members: [0, 0, 3, 1],
-        prepare_combined_path: [1, 0, 0, 3],
-        listen_reasons: [0, 0, 3, 1]
+        will_new_direction: [3, 1, 0, 0],
+        will_show_principles: [0, 3, 1, 0],
+        will_dialogue: [0, 0, 3, 1],
+        will_adjust_process: [1, 0, 0, 3]
       }
     ],
     firstSteps: {
-      first_listen: [0, 0, 3, 1],
-      first_organize_issue: [0, 3, 0, 1],
-      first_gather_evidence: [0, 3, 0, 1],
-      first_propose: [3, 0, 0, 1],
-      first_share: [0, 1, 3, 0],
-      first_support_challenge: [1, 0, 3, 0],
-      first_prepare_resource: [0, 1, 0, 3],
-      first_explore_cooperation: [1, 0, 1, 2]
+      first_propose: [4, 0, 0, 0],
+      first_future_idea: [3, 1, 0, 0],
+      first_try_challenge: [3, 0, 0, 1],
+      first_share_principles: [0, 4, 0, 0],
+      first_set_plan: [1, 3, 0, 0],
+      first_check_progress: [0, 3, 1, 0],
+      first_listen: [0, 0, 4, 0],
+      first_start_dialogue: [0, 0, 3, 1],
+      first_share_experience: [1, 0, 3, 0],
+      first_observe: [0, 0, 0, 4],
+      first_risk: [0, 1, 0, 3],
+      first_prepare_resource: [0, 0, 1, 3]
     }
   };
 
@@ -230,22 +248,22 @@
   }
 
   const MODE_SENTENCES = {
-    W: '新しい可能性を見つけ、今までにないものを生み出し、ムレの未来を切り拓こうとする意思が感じられるぞ。',
-    K: '情報や根拠を集め、計画を立て、ムレが確実に進めるようにしようとする意思が感じられるぞ。',
-    N: '仲間の気持ちに関心を向け、一人ひとりの成長を支え、その力を引き出そうとする意思が感じられるぞ。',
-    A: 'ムレの内外の状況を捉え、必要な環境や資源を整え、仲間が円滑に活動できるようにしようとする意思が感じられるぞ。'
+    W: '新しい可能性を見つけ、まだ見ぬ未来を描き、ムレの未来を切り拓こうとする意思が感じられるぞ。',
+    K: '理念や信念を拠り所に、実行計画を立て、決めたことを着実に進めようとする意思が感じられるぞ。',
+    N: '一人ひとりとの関係を大切にし、対話と協力によって、共に進もうとする意思が感じられるぞ。',
+    A: '周囲をよく観察して変化やリスクを捉え、必要な環境や資源を整備しようとする意思が感じられるぞ。'
   };
 
   const MODE_SHORT = {
-    W: '可能性を生み出し、未来を切り拓く働きかけ',
-    K: '情報や根拠を集め、実行の道筋を確かにする働きかけ',
-    N: '仲間を育み、その力を引き出す働きかけ',
-    A: '必要な環境や資源を整え、活動を支える働きかけ'
+    W: '可能性を見つけ、未来を切り拓く働きかけ',
+    K: '理論や信念を、計画と実行につなぐ働きかけ',
+    N: '関係を育み、協力して進む働きかけ',
+    A: '状況を観察・洞察し、活動条件を整備する働きかけ'
   };
 
   function buildComment(result) {
     if (result.pattern === 'balanced') {
-      return 'そなたが選んだリーダーシップには、オレンジ、ネイビー、ピンク、水色の彩りが比較的均等に現れておるようじゃのぅ。\n\n可能性を生み出すこと、計画と根拠を整えること、人を育み支えること、環境を整備すること。そのどれもを組み合わせようとする意思が感じられるぞ。';
+      return 'そなたが選んだリーダーシップには、オレンジ、ネイビー、ピンク、水色の彩りが比較的均等に現れておるようじゃのぅ。\n\n可能性と未来を描くこと、理論や信念を計画と実行につなぐこと、関係を育み協力すること、状況を洞察して活動条件を整備すること。そのどれもを組み合わせようとする意思が感じられるぞ。';
     } else if (result.pattern === 'mixed') {
       const names = result.leadingModes.map(mode => MODE_COLOR_NAMES[mode]).join('と');
       const workings = result.leadingModes.map(mode => MODE_SHORT[mode]).join('と、');
