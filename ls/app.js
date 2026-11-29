@@ -10,6 +10,24 @@
   const FINAL_REFLECTION_QUESTION = 'そなたとは正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？';
   const COLOR_GRAPH_MIN = -10;
   const COLOR_GRAPH_MAX = 50;
+  const FUTURE_LABEL_MIGRATIONS = Object.freeze({
+    '規模や活動範囲を広げたい': '規模や活動範囲が広がるムレ',
+    '理念や目的を共有し、同じ方向へ進みたい': '理念や目的を共有し、同じ方向へ進むムレ',
+    '仲間が互いを理解し、協力できるムレにしたい': '仲間が互いに理解し、協力するムレ',
+    '変化やリスクを捉え、安定して活動できるムレにしたい': '変化やリスクを捉え、安定して活動するムレ',
+    'ムレのあり方を変え、新しい未来をつくりたい': 'あり方を変え、新しい未来をつくるムレ',
+    '計画したことを着実に実行できるムレにしたい': '計画したことを着実に実行するムレ',
+    '一人ひとりが尊重され、支え合えるムレにしたい': '一人ひとりを尊重し、支え合うムレ',
+    '必要な環境や資源が整ったムレにしたい': '必要な環境や資源が整ったムレ',
+    '今までにない役割や価値を生み出したい': '今までにない役割や価値を生み出すムレ',
+    '課題を改善し、成果を積み重ねたい': '課題を改善し、成果を積み重ねるムレ',
+    '人が育ち、互いの力を生かせるムレにしたい': '人が育ち、互いの力を生かすムレ',
+    '状況に応じて、活動の仕方を柔軟に整えたい': '状況に応じて、活動の仕方を柔軟に整えるムレ',
+    '新しい分野や可能性へ挑戦したい': '新しい分野や可能性に挑戦するムレ',
+    '今のムレの役割や目標をやり遂げたい': '今の役割や目標をやり遂げるムレ',
+    '他のムレと良い関係を築き、協力したい': '他のムレと良い関係を築き、協力するムレ',
+    '状況に合う役割や規模へ再編したい': '状況に合う役割や規模に再編するムレ'
+  });
 
   function colorGraphWidth(score) {
     const normalized = (Number(score) - COLOR_GRAPH_MIN) / (COLOR_GRAPH_MAX - COLOR_GRAPH_MIN) * 100;
@@ -17,7 +35,7 @@
   }
 
   const defaultState = () => ({
-    schemaVersion: 8,
+    schemaVersion: 9,
     page: 0,
     resumePage: null,
     lorePage: null,
@@ -117,6 +135,13 @@
           restored.migrationNotice = 'STEP02「未来を選ぶ」を6→3→1の3段階選択へ更新しました。続きから始める場合は、STEP02から再回答してください。';
         }
         restored.schemaVersion = 8;
+      }
+      if (savedSchema < 9) {
+        const migrateFutureLabel = value => FUTURE_LABEL_MIGRATIONS[value] || value;
+        restored.answers.futures6 = (restored.answers.futures6 || []).map(migrateFutureLabel);
+        restored.answers.futures = (restored.answers.futures || []).map(migrateFutureLabel);
+        restored.answers.futurePrimary = migrateFutureLabel(restored.answers.futurePrimary);
+        restored.schemaVersion = 9;
       }
       ['groupFirst', 'groupFinal'].forEach(key => {
         if (restored.answers[key] === '会社を越えたビジネス上のムレ') {
@@ -314,7 +339,7 @@
         <h3>RIESM<span class="tm-mark" aria-hidden="true">™</span>では、『リーダーシップ』とは『ムレ』をより良くするもの、と定義しておるのじゃ。</h3>
         <p>さて、ムレにとって「より良い状態」とは、どんな状態なのじゃろうか？</p>
         <p>昔の人間であれば、食べ物が十分に得られること、安全な場所が確保されること、仲間と助け合いながら生きていけることじゃった。</p>
-        <p>現代に置き換えてみるとどうじゃろう。</p>
+        <p><strong>現代に置き換えてみるとどうじゃろう。</strong></p>
         <ul>
           <li>雇用が守られ、生活が安定すること。</li>
           <li>心も身体も健康でいられること。</li>
@@ -322,7 +347,7 @@
           <li>より多くの成果を生み出し、収益が増えること。</li>
           <li>一人ひとりが成長し、ムレとしてできることが増えていくこと。</li>
         </ul>
-        <p>つまり、ムレが維持され、存続し、そして発展していくことじゃな。</p>
+        <p><strong>つまり、ムレが維持され、存続し、そして発展していくことじゃな。</strong></p>
         <p>このワークでは、それをムレにとっての「より良い状態」の基本として考えるのじゃ。</p>
       </article>
 
@@ -330,8 +355,7 @@
         <div class="lore-number">03</div>
         <h3>ところで、おぬしはいくつのムレに所属しておるかのぅ？</h3>
         <p>例えば……こういうこともあるのぉ。</p>
-        <p>課というムレに所属しながら、部というムレにも、本部というムレにも、会社というムレにも所属する。</p>
-        <p>そうじゃ。ムレの中にムレがあり、その中にもまたムレがあるのじゃ。</p>
+        <p>課というムレに所属しながら、部というムレにも、本部というムレにも、会社というムレにも所属する。<strong>そうじゃ。ムレの中にムレがあり、その中にもまたムレがあるのじゃ。</strong></p>
         <figure class="concept-figure hierarchy-figure" aria-label="会社の中に本部、本部の中に部、部の中に課がある入れ子構造。同じ人が複数の階層のムレに同時に所属している。">
           <div class="hierarchy-layer company-layer"><span class="layer-name">会社</span>
             <div class="hierarchy-layer hq-layer"><span class="layer-name">本部</span>
@@ -349,17 +373,17 @@
         </figure>
         <p>ここで、少し面白いことがあるぞ。課にとって良いことが、必ずしも部にとって良いこととは限らんのじゃ。</p>
         <p>部を発展させるタメに、ある課を大きくすることもあれば、小さくすることもある。別の課と一つにしたり、その課の役割を終わらせたりすることもあるじゃろう。</p>
-        <p>どのムレのタメに考えるかによって、「より良い状態」は変わってくるのじゃよ。</p>
+        <p><strong>どのムレのタメに考えるかによって、「より良い状態」は変わってくるのじゃよ。</strong></p>
         <p>もちろん、大きなムレを大切にする者が、小さなムレを大切にする者よりも優れているというわけではないぞ。</p>
       </article>
 
       <article class="lore-section">
         <div class="lore-number">04</div>
         <h3>ムレを導く様々な方法</h3>
-        <p>さて…。</p>
-        <p>リーダーシップと聞くと、ムレの先頭に立ち、仲間を引っ張っていく姿を思い浮かべるかもしれんのぅ。</p>
-        <p>後ろから仲間の背中を押す者もおる。横に並んで、共に歩む者もおる。仲間が安心して歩けるように、道を整える者もおる。</p>
-        <p>まだ誰も知らぬ、新しい道を見つけてくる者もおる。仲間に知恵を授ける者も、疲れた仲間を支える者もおる。</p>
+        <p><strong>さて…。</strong></p>
+        <p><strong>リーダーシップと聞くと、ムレの先頭に立ち、仲間を引っ張っていく姿を思い浮かべるかもしれんのぅ。</strong></p>
+        <p><strong>後ろから仲間の背中を押す者もおる。横に並んで、共に歩む者もおる。仲間が安心して歩けるように、道を整える者もおる。</strong></p>
+        <p><strong>まだ誰も知らぬ、新しい道を見つけてくる者もおる。仲間に知恵を授ける者も、疲れた仲間を支える者もおる。</strong></p>
         <figure class="concept-figure guidance-figure" aria-label="前、後ろ、横、内側という四つの位置からムレを導く方法。">
           <div class="guidance-grid">
             <div class="guidance-card"><h4>前から導く</h4><div class="guide-scene guide-front"><b class="flow-arrow">↑</b><i class="person leader"></i><i class="person m1"></i><i class="person m2"></i><i class="person m3"></i><i class="person m4"></i></div><span>方向を示す</span></div>
@@ -370,7 +394,7 @@
           <figcaption><i class="legend-leader"></i>働きかける人　<i class="legend-member"></i>ムレの仲間</figcaption>
         </figure>
         <p>どれも、ムレをより良い状態へと導く働きかけじゃ。</p>
-        <blockquote>リーダーシップとは、ムレの維持・存続・発展を目的として、そのムレをより良い状態へと導く働きかけを指す。</blockquote>
+        <blockquote><strong>リーダーシップとは、ムレの維持・存続・発展を目的として、そのムレをより良い状態へと導く働きかけを指す。</strong></blockquote>
         <p>リーダーシップを発揮するタメに、リーダーという役職に就く必要はないのじゃよ。</p>
         <p>ムレのどこにおっても、リーダーシップを発揮することはできるのじゃ。</p>
       </article>
@@ -380,8 +404,8 @@
         <h3>さて、おぬしが今、一番大切にしたいムレは何じゃろう？</h3>
         <p>何を守りたいのか。何を変えたいのか。何を生み出したいのか。そして、そのタメに、おぬし自身は何をしたいのか。</p>
         <p>これから、いくつかの選択を重ねながら、おぬし自身の意思を少しずつ明らかにしていくぞ。</p>
-        <p>正解を探す必要もない。できるか、できないかということも、今は考えなくてよい。</p>
-        <p>大切なのは、おぬしがどうしたいのか、ということじゃ。</p>
+        <p><strong>正解を探す必要もない。できるか、できないかということも、今は考えなくてよい。</strong></p>
+        <p><strong>大切なのは、おぬしがどうしたいのか、ということじゃ。</strong></p>
         <p class="lore-closing">これは診断では無い。<strong>おぬし自身が、おぬしのリーダーシップを見つける探究なのじゃよ。</strong></p>
       </article>
     </section>`;
@@ -475,7 +499,7 @@
   const screens = [
     { key: 'directGroup', step: 1, type: 'single', title: 'あなたが今、直接所属している最小単位のムレは何ですか？', note: 'プライベートではなく、ビジネスにおいて考えてください。', options: () => DATA.directGroups, who: 'haruka', talk: '今、直接所属している一番小さなムレを選んでくださいね。' },
     { key: 'groupFirst', step: 1, type: 'single', title: 'あなたが今、一番大切にしたいムレは何ですか？', note: '', options: () => DATA.groups, who: 'refrem', talk: 'ムレの大きさに優劣はないぞい。おぬしの心が今、どこへ向いておるか……直感で選んでみるのじゃ。' },
-    { key: 'futures6', step: 2, type: 'multi', min: 6, max: 6, exact: true, title: 'そのムレを、これからどうしたいですか？', note: '気になるものを、必ず6つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を6つ選ぶのじゃ。' },
+    { key: 'futures6', step: 2, type: 'multi', min: 6, max: 6, exact: true, title: 'そのムレを、どんなムレにしたいですか？', note: '気になるものを、必ず6つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を6つ選ぶのじゃ。' },
     { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: 'その中から、特に望んでいる未来を3つ選んでください。', note: '先ほど選んだ6つの中から、今のあなたが特に望む未来を3つ選びます。', options: () => state.answers.futures6, who: 'haruka', talk: 'その中から、特に望んでいる3つを選んでくださいね。' },
     { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => state.answers.futures, who: 'haruka', talk: 'その中から、一番望んでいる未来を選んでくださいね。' },
     { key: 'values5', step: 3, type: 'multi', min: 5, max: 5, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず5つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'まずは5つ選んでくださいね。' },
@@ -568,7 +592,7 @@
     const group = a.groupFinal ? resolvedAnswer('groupFinal') : resolvedAnswer('groupFirst');
     const values = a.values2.join('、');
     const actions = a.actions3.length ? a.actions3.join('、') : a.actionPrimary;
-    return `私は今、${group}を大切にしたい。\n\n現在所属するムレについては、${a.futurePrimary}と考えている。\n\n特に大切にしたいのは、${values}。\n\nそのタメに私は、${actions}を通じて、ムレに働きかけたい。`;
+    return `私は今、${group}を大切にしたい。\n\n現在所属するムレを、${a.futurePrimary}にしたい。\n\n特に大切にしたいのは、${values}。\n\nそのタメに私は、${actions}を通じて、ムレに働きかけたい。`;
   }
 
   function renderDeclaration() {

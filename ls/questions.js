@@ -6,22 +6,22 @@
 
   // 採点対象の選択肢は、表示順や文言ではなく安定IDで管理する。
   const futureItems = [
-    { id: 'future_expand', label: '規模や活動範囲を広げたい' },
-    { id: 'future_align_principles', label: '理念や目的を共有し、同じ方向へ進みたい' },
-    { id: 'future_cooperate', label: '仲間が互いを理解し、協力できるムレにしたい' },
-    { id: 'future_stabilize', label: '変化やリスクを捉え、安定して活動できるムレにしたい' },
-    { id: 'future_transform', label: 'ムレのあり方を変え、新しい未来をつくりたい' },
-    { id: 'future_execute_plan', label: '計画したことを着実に実行できるムレにしたい' },
-    { id: 'future_respect', label: '一人ひとりが尊重され、支え合えるムレにしたい' },
-    { id: 'future_resources', label: '必要な環境や資源が整ったムレにしたい' },
-    { id: 'future_new_value', label: '今までにない役割や価値を生み出したい' },
-    { id: 'future_improve_performance', label: '課題を改善し、成果を積み重ねたい' },
-    { id: 'future_growth', label: '人が育ち、互いの力を生かせるムレにしたい' },
-    { id: 'future_flexible', label: '状況に応じて、活動の仕方を柔軟に整えたい' },
-    { id: 'future_new_field', label: '新しい分野や可能性へ挑戦したい' },
-    { id: 'future_complete_role', label: '今のムレの役割や目標をやり遂げたい' },
-    { id: 'future_external_cooperation', label: '他のムレと良い関係を築き、協力したい' },
-    { id: 'future_reorganize', label: '状況に合う役割や規模へ再編したい' }
+    { id: 'future_expand', label: '規模や活動範囲が広がるムレ' },
+    { id: 'future_align_principles', label: '理念や目的を共有し、同じ方向へ進むムレ' },
+    { id: 'future_cooperate', label: '仲間が互いに理解し、協力するムレ' },
+    { id: 'future_stabilize', label: '変化やリスクを捉え、安定して活動するムレ' },
+    { id: 'future_transform', label: 'あり方を変え、新しい未来をつくるムレ' },
+    { id: 'future_execute_plan', label: '計画したことを着実に実行するムレ' },
+    { id: 'future_respect', label: '一人ひとりを尊重し、支え合うムレ' },
+    { id: 'future_resources', label: '必要な環境や資源が整ったムレ' },
+    { id: 'future_new_value', label: '今までにない役割や価値を生み出すムレ' },
+    { id: 'future_improve_performance', label: '課題を改善し、成果を積み重ねるムレ' },
+    { id: 'future_growth', label: '人が育ち、互いの力を生かすムレ' },
+    { id: 'future_flexible', label: '状況に応じて、活動の仕方を柔軟に整えるムレ' },
+    { id: 'future_new_field', label: '新しい分野や可能性に挑戦するムレ' },
+    { id: 'future_complete_role', label: '今の役割や目標をやり遂げるムレ' },
+    { id: 'future_external_cooperation', label: '他のムレと良い関係を築き、協力するムレ' },
+    { id: 'future_reorganize', label: '状況に合う役割や規模に再編するムレ' }
   ];
 
   const valueItems = [
@@ -161,7 +161,7 @@
   }));
 
   window.LS_DATA = {
-    schemaVersion: 8,
+    schemaVersion: 9,
     steps: [
       { no: 1, title: 'ムレを選ぶ', color: 'orange', lead: 'まずは、あなたが働きかけたい「ムレ」を見つめます。' },
       { no: 2, title: '未来を選ぶ', color: 'sky', lead: '可能性、実行、関係性、状況への洞察から、望む未来を選びます。' },
