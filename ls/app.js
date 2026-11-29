@@ -17,7 +17,7 @@
   }
 
   const defaultState = () => ({
-    schemaVersion: 7,
+    schemaVersion: 8,
     page: 0,
     resumePage: null,
     lorePage: null,
@@ -25,7 +25,7 @@
     workshopOpen: false,
     migrationNotice: '',
     answers: {
-      groupFirst: '', directGroup: '', futures: [], futurePrimary: '',
+      groupFirst: '', directGroup: '', futures6: [], futures: [], futurePrimary: '',
       values5: [], values2: [],
       actions6: [], actions3: [], actionPrimary: '',
       conflicts: [], groupFinal: '', firstStep: '', otherTexts: {}
@@ -96,6 +96,28 @@
         }
         restored.schemaVersion = 7;
       }
+      if (savedSchema < 8) {
+        const hasOldFuturePath = [
+          restored.answers.futures, restored.answers.values5, restored.answers.values2,
+          restored.answers.actions6, restored.answers.actions3, restored.answers.conflicts
+        ].some(value => Array.isArray(value) && value.length) || restored.answers.futurePrimary || restored.answers.actionPrimary || restored.answers.firstStep || restored.page > 4;
+        if (hasOldFuturePath) {
+          restored.answers.futures6 = [];
+          restored.answers.futures = [];
+          restored.answers.futurePrimary = '';
+          restored.answers.values5 = [];
+          restored.answers.values2 = [];
+          restored.answers.actions6 = [];
+          restored.answers.actions3 = [];
+          restored.answers.actionPrimary = '';
+          restored.answers.conflicts = [];
+          restored.answers.groupFinal = '';
+          restored.answers.firstStep = '';
+          returnPage = 4;
+          restored.migrationNotice = 'STEP02「未来を選ぶ」を6→3→1の3段階選択へ更新しました。続きから始める場合は、STEP02から再回答してください。';
+        }
+        restored.schemaVersion = 8;
+      }
       ['groupFirst', 'groupFinal'].forEach(key => {
         if (restored.answers[key] === '会社を越えたビジネス上のムレ') {
           restored.answers[key] = '会社以外のビジネス上のムレ';
@@ -103,47 +125,55 @@
       });
       if (restored.answers.groupFirst && !DATA.groups.includes(restored.answers.groupFirst)) {
         restored.answers.groupFirst = '';
-        returnPage = 2;
+        returnPage = 3;
       }
       if (restored.answers.groupFinal && !DATA.groups.includes(restored.answers.groupFinal)) {
         restored.answers.groupFinal = '';
-        returnPage = returnPage ?? 17;
+        returnPage = returnPage ?? 18;
       }
       if (restored.answers.directGroup && !DATA.directGroups.includes(restored.answers.directGroup)) {
         restored.answers.directGroup = '';
-        returnPage = returnPage === null ? 3 : Math.min(returnPage, 3);
+        returnPage = returnPage === null ? 2 : Math.min(returnPage, 2);
       }
+      if (!Array.isArray(restored.answers.futures6)) restored.answers.futures6 = [];
+      restored.answers.futures6 = restored.answers.futures6.filter(value => DATA.futures.includes(value));
       if (!Array.isArray(restored.answers.futures)) restored.answers.futures = [];
-      restored.answers.futures = restored.answers.futures.filter(value => DATA.futures.includes(value));
-      if (restored.answers.futurePrimary && !DATA.futures.includes(restored.answers.futurePrimary)) restored.answers.futurePrimary = '';
-      if (restored.answers.futures.length !== 3 && restored.page > 4) {
+      restored.answers.futures = restored.answers.futures.filter(value => restored.answers.futures6.includes(value));
+      if (restored.answers.futurePrimary && !restored.answers.futures.includes(restored.answers.futurePrimary)) restored.answers.futurePrimary = '';
+      if (restored.answers.futures6.length !== 6 && restored.page > 4) {
         returnPage = returnPage === null ? 4 : Math.min(returnPage, 4);
+      }
+      if (restored.answers.futures.length !== 3 && restored.page > 5) {
+        returnPage = returnPage === null ? 5 : Math.min(returnPage, 5);
+      }
+      if (!restored.answers.futurePrimary && restored.page > 6) {
+        returnPage = returnPage === null ? 6 : Math.min(returnPage, 6);
       }
       if (!Array.isArray(restored.answers.values5)) restored.answers.values5 = [];
       restored.answers.values5 = restored.answers.values5.filter(value => DATA.values.includes(value));
-      if (restored.answers.values5.length !== 5 && restored.page > 6) {
-        returnPage = returnPage === null ? 6 : Math.min(returnPage, 6);
+      if (restored.answers.values5.length !== 5 && restored.page > 7) {
+        returnPage = returnPage === null ? 7 : Math.min(returnPage, 7);
       }
       if (!Array.isArray(restored.answers.values2)) restored.answers.values2 = [];
       restored.answers.values2 = restored.answers.values2.filter(value => restored.answers.values5.includes(value));
-      if (restored.answers.values2.length !== 2 && restored.page > 7) {
-        returnPage = returnPage === null ? 7 : Math.min(returnPage, 7);
+      if (restored.answers.values2.length !== 2 && restored.page > 8) {
+        returnPage = returnPage === null ? 8 : Math.min(returnPage, 8);
       }
       if (!Array.isArray(restored.answers.actions6)) restored.answers.actions6 = [];
       restored.answers.actions6 = restored.answers.actions6.filter(value => DATA.actions.includes(value));
-      if (restored.answers.actions6.length !== 6 && restored.page > 8) {
-        returnPage = returnPage === null ? 8 : Math.min(returnPage, 8);
+      if (restored.answers.actions6.length !== 6 && restored.page > 9) {
+        returnPage = returnPage === null ? 9 : Math.min(returnPage, 9);
       }
       if (!Array.isArray(restored.answers.actions3)) restored.answers.actions3 = [];
       restored.answers.actions3 = restored.answers.actions3.filter(value => restored.answers.actions6.includes(value));
-      if (restored.answers.actions3.length !== 3 && restored.page > 9) {
-        returnPage = returnPage === null ? 9 : Math.min(returnPage, 9);
+      if (restored.answers.actions3.length !== 3 && restored.page > 10) {
+        returnPage = returnPage === null ? 10 : Math.min(returnPage, 10);
       }
       if (restored.answers.actionPrimary && !restored.answers.actions3.includes(restored.answers.actionPrimary)) {
         restored.answers.actionPrimary = '';
       }
-      if (!restored.answers.actionPrimary && restored.page > 10) {
-        returnPage = returnPage === null ? 10 : Math.min(returnPage, 10);
+      if (!restored.answers.actionPrimary && restored.page > 11) {
+        returnPage = returnPage === null ? 11 : Math.min(returnPage, 11);
       }
       if (returnPage !== null && restored.page > returnPage) restored.page = returnPage;
       if (restored.page > 0) restored.resumePage = restored.page;
@@ -183,7 +213,7 @@
   function syncPageShell() {
     const hasReferencePage = state.theoryOpen || state.workshopOpen;
     const isTop = !hasReferencePage && state.lorePage === null && state.page === 0;
-    const isResult = !hasReferencePage && state.lorePage === null && state.page === 19;
+    const isResult = !hasReferencePage && state.lorePage === null && state.page === 20;
     if (siteFooter) siteFooter.hidden = !(isTop || isResult);
     document.body.classList.toggle('has-progress', !hasReferencePage && !isTop);
   }
@@ -281,10 +311,10 @@
 
       <article class="lore-section">
         <div class="lore-number">02</div>
-        <h3>RIESM<span class="tm-mark" aria-hidden="true">™</span>では、『リーダーシップ』とは『ムレ』をより良くするもの、と定義しておるのじゃが……。</h3>
+        <h3>RIESM<span class="tm-mark" aria-hidden="true">™</span>では、『リーダーシップ』とは『ムレ』をより良くするもの、と定義しておるのじゃ。</h3>
         <p>さて、ムレにとって「より良い状態」とは、どんな状態なのじゃろうか？</p>
         <p>昔の人間であれば、食べ物が十分に得られること、安全な場所が確保されること、仲間と助け合いながら生きていけることじゃった。</p>
-        <p>現代のビジネスに置き換えてみるとどうじゃろう。</p>
+        <p>現代に置き換えてみるとどうじゃろう。</p>
         <ul>
           <li>雇用が守られ、生活が安定すること。</li>
           <li>心も身体も健康でいられること。</li>
@@ -340,7 +370,7 @@
           <figcaption><i class="legend-leader"></i>働きかける人　<i class="legend-member"></i>ムレの仲間</figcaption>
         </figure>
         <p>どれも、ムレをより良い状態へと導く働きかけじゃ。</p>
-        <blockquote>リーダーシップとは、ムレの維持・存続・発展を目的として、そのムレをより良い状態へと導く働きかけである。</blockquote>
+        <blockquote>リーダーシップとは、ムレの維持・存続・発展を目的として、そのムレをより良い状態へと導く働きかけを指す。</blockquote>
         <p>リーダーシップを発揮するタメに、リーダーという役職に就く必要はないのじゃよ。</p>
         <p>ムレのどこにおっても、リーダーシップを発揮することはできるのじゃ。</p>
       </article>
@@ -348,13 +378,11 @@
       <article class="lore-section">
         <div class="lore-number">05</div>
         <h3>さて、おぬしが今、一番大切にしたいムレは何じゃろう？</h3>
-        <p>そして、今おぬしが所属しているムレを、これからどうしたいのじゃろう？</p>
         <p>何を守りたいのか。何を変えたいのか。何を生み出したいのか。そして、そのタメに、おぬし自身は何をしたいのか。</p>
-        <p>このワークでは、いくつかの選択を重ねながら、おぬし自身の意思を少しずつ明らかにしていくぞ。</p>
-        <p>難しい文章を書く必要はない。正解を探す必要もない。できるか、できないかということも、今は考えなくてよい。</p>
+        <p>これから、いくつかの選択を重ねながら、おぬし自身の意思を少しずつ明らかにしていくぞ。</p>
+        <p>正解を探す必要もない。できるか、できないかということも、今は考えなくてよい。</p>
         <p>大切なのは、おぬしがどうしたいのか、ということじゃ。</p>
-        <p>途中で気持ちが変わっても構わんぞ。選びながら、新しい自分の気持ちに気づくこともあるからのぅ。</p>
-        <p class="lore-closing">わしがおぬしのリーダーシップを決めるのではない。<br><strong>おぬし自身が、おぬしのリーダーシップを見つけるのじゃよ。</strong></p>
+        <p class="lore-closing">これは診断では無い。<strong>おぬし自身が、おぬしのリーダーシップを見つける探究なのじゃよ。</strong></p>
       </article>
     </section>`;
   }
@@ -438,8 +466,8 @@
 
   function renderIntro() {
     app.innerHTML = `${topbar(2, 'PROLOGUE')}<main class="panel"><div class="content">
-      ${dialogue('refrem', '誰しも、心の中に羅針盤を持っておるのじゃ。\n\nおぬしが何を大切にしたいのか。\nどのムレを、どうしたいのか。\nそして、そのタメに何をしたいのか。\n\nおぬし自身の意思を指し示す羅針盤なのじゃよ。\n今日は、その羅針盤を一緒にのぞいてみようかのぅ。')}
-      ${dialogue('haruka', 'できるかどうかより、まず「どうしたいか」を選んでみましょう！♪')}
+      ${dialogue('refrem', '誰しも、心の中に羅針盤を持っておるのじゃ。\n\n今日は、その羅針盤を一緒にのぞいてみようかのぅ。')}
+      ${dialogue('haruka', 'できるかどうかより、まず「どうしたいか」を選んでみましょう♪')}
       <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next">はじめる</button></div>
     </div></main>`;
   }
@@ -447,7 +475,8 @@
   const screens = [
     { key: 'directGroup', step: 1, type: 'single', title: 'あなたが今、直接所属している最小単位のムレは何ですか？', note: 'プライベートではなく、ビジネスにおいて考えてください。', options: () => DATA.directGroups, who: 'haruka', talk: '今、直接所属している一番小さなムレを選んでくださいね。' },
     { key: 'groupFirst', step: 1, type: 'single', title: 'あなたが今、一番大切にしたいムレは何ですか？', note: '', options: () => DATA.groups, who: 'refrem', talk: 'ムレの大きさに優劣はないぞい。おぬしの心が今、どこへ向いておるか……直感で選んでみるのじゃ。' },
-    { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: 'そのムレを、これからどうしたいですか？', note: '気になるものを、必ず3つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を3つ選ぶのじゃ。' },
+    { key: 'futures6', step: 2, type: 'multi', min: 6, max: 6, exact: true, title: 'そのムレを、これからどうしたいですか？', note: '気になるものを、必ず6つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を6つ選ぶのじゃ。' },
+    { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: 'その中から、特に望んでいる未来を3つ選んでください。', note: '先ほど選んだ6つの中から、今のあなたが特に望む未来を3つ選びます。', options: () => state.answers.futures6, who: 'haruka', talk: 'その中から、特に望んでいる3つを選んでくださいね。' },
     { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => state.answers.futures, who: 'haruka', talk: 'その中から、一番望んでいる未来を選んでくださいね。' },
     { key: 'values5', step: 3, type: 'multi', min: 5, max: 5, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず5つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'まずは5つ選んでくださいね。' },
     { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ5つの中から、今のあなたが特に大切にしたい価値を2つ選びます。', options: () => state.answers.values5, who: 'refrem', talk: '一つに絞る必要はないぞい。今のおぬしにとって特に大切な二つを選ぶのじゃ。' },
@@ -466,16 +495,16 @@
   ];
 
   function pageMeta() {
-    if (state.page < 2 || state.page > 18) return null;
-    if (state.page <= 10) return screens[state.page - 2];
-    if (state.page <= 16) return { key: `conflict-${state.page - 11}`, step: 5, type: 'conflict', index: state.page - 11 };
-    if (state.page === 17) return { key: 'groupFinal', step: 6, type: 'single', title: '改めて、あなたが今、一番大切にしたいムレは何ですか？', note: `最初の回答は「${resolvedAnswer('groupFirst') || '未選択'}」でした。維持しても、変えてもかまいません。`, options: () => DATA.groups, who: 'haruka', talk: 'もう一度、今一番大切にしたいムレを選んでくださいね。' };
-    if (state.page === 18) return { key: 'firstStep', step: 6, type: 'single', title: 'まず実施したい「最初の一歩」は何ですか？', note: '小さくても、具体的に動けるものを一つ選びます。', options: () => DATA.firstSteps, who: 'refrem', talk: '意思は、小さな一歩で現実につながるものじゃ。明日からできそうなものを選ぶのじゃぞ。' };
+    if (state.page < 2 || state.page > 19) return null;
+    if (state.page <= 11) return screens[state.page - 2];
+    if (state.page <= 17) return { key: `conflict-${state.page - 12}`, step: 5, type: 'conflict', index: state.page - 12 };
+    if (state.page === 18) return { key: 'groupFinal', step: 6, type: 'single', title: '改めて、あなたが今、一番大切にしたいムレは何ですか？', note: `最初の回答は「${resolvedAnswer('groupFirst') || '未選択'}」でした。維持しても、変えてもかまいません。`, options: () => DATA.groups, who: 'haruka', talk: 'もう一度、今一番大切にしたいムレを選んでくださいね。' };
+    if (state.page === 19) return { key: 'firstStep', step: 6, type: 'single', title: 'まず実施したい「最初の一歩」は何ですか？', note: '小さくても、具体的に動けるものを一つ選びます。', options: () => DATA.firstSteps, who: 'refrem', talk: '意思は、小さな一歩で現実につながるものじゃ。明日からできそうなものを選ぶのじゃぞ。' };
     return null;
   }
 
   function getStep(stepNo) { return DATA.steps[stepNo - 1]; }
-  function progressForPage() { return Math.round(((state.page - 1) / 18) * 100); }
+  function progressForPage() { return Math.round(((state.page - 1) / 19) * 100); }
 
   function renderQuestion(meta) {
     const step = getStep(meta.step);
@@ -542,6 +571,14 @@
     return `私は今、${group}を大切にしたい。\n\n現在所属するムレについては、${a.futurePrimary}と考えている。\n\n特に大切にしたいのは、${values}。\n\nそのタメに私は、${actions}を通じて、ムレに働きかけたい。`;
   }
 
+  function renderDeclaration() {
+    const paragraphs = buildDeclaration()
+      .split(/\n{2,}/)
+      .map(paragraph => `<p>${esc(paragraph)}</p>`)
+      .join('');
+    return `<div class="declaration" aria-label="私のリーダーシップ宣言">${paragraphs}</div>`;
+  }
+
   function calculateColorResult() {
     try {
       return window.LS_COLORS?.calculate(state.answers, DATA) || null;
@@ -604,7 +641,7 @@
     const colorResult = calculateColorResult();
     const conflictTags = DATA.conflicts.map((c,i) => `<span class="tag">${esc(c.title)}：${esc(a.conflicts[i])}</span>`).join('');
     app.innerHTML = `${topbar(100, 'COMPLETE')}<main class="panel result">
-      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1><div class="declaration">${esc(buildDeclaration())}</div>${renderLeadershipColors(colorResult)}<div class="result-actions"><button class="primary" data-action="save-image">画像で保存</button><button class="secondary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div></section>
+      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1>${renderDeclaration()}${renderLeadershipColors(colorResult)}<div class="result-actions"><button class="primary" data-action="save-image">画像で保存</button><button class="secondary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div></section>
       <section class="result-body">
         <div class="result-reflection">
           ${dialogue('refrem', '世の中には、そなたとは正反対のリーダーシップを発揮する者もおるのじゃ。\n\nさて、ここで問いじゃ。')}
@@ -625,7 +662,6 @@
         <div class="result-card"><h2>ワークを通じた変化</h2><p>${changed ? `最初は「${esc(firstGroup)}」、最後は「${esc(finalGroup)}」を選びました。選択の変化は、意思が深まった手がかりです。` : `最初も最後も「${esc(finalGroup)}」を選びました。選択を重ねた上で、今の意思を再確認しました。`}</p></div>
         <div class="restart-area" style="text-align:center;margin-top:12px"><button class="ghost" data-action="review">回答を見直す</button><button class="ghost" data-action="restart">最初からやり直す</button></div>
         <p class="closing">これは、あなたがどんなリーダーであるかを決めるものではありません。<br><br>あなたが今、どのムレのタメに、どんなリーダーシップを発揮したいのかを、あなた自身が見つけるためのワークです。<br><br>ムレをより良い状態にしたいと考え、そのタメに働きかけること。そこから、あなたのリーダーシップは始まります。</p>
-        <p class="copyright">企画・思想：ninin / RIESM</p>
       </section>
     </main>`;
   }
@@ -638,7 +674,7 @@
     if (state.lorePage !== null) return renderLore();
     if (state.page === 0) return renderWelcome();
     if (state.page === 1) return renderIntro();
-    if (state.page === 19) return renderResult();
+    if (state.page === 20) return renderResult();
     const meta = pageMeta();
     if (meta?.type === 'conflict') return renderConflict(meta.index);
     if (meta) return renderQuestion(meta);
@@ -647,6 +683,10 @@
 
   function clearDependent(key) {
     const a = state.answers;
+    if (key === 'futures6') {
+      a.futures = a.futures.filter(v => a.futures6.includes(v));
+      if (!a.futures.includes(a.futurePrimary)) a.futurePrimary = '';
+    }
     if (key === 'futures') a.futurePrimary = '';
     if (key === 'values5') a.values2 = a.values2.filter(v => a.values5.includes(v));
     if (key === 'actions6') { a.actions3 = a.actions3.filter(v => a.actions6.includes(v)); if (!a.actions3.includes(a.actionPrimary)) a.actionPrimary = ''; }
@@ -659,8 +699,8 @@
     let valid = false;
     let meta = null;
 
-    if (state.page >= 11 && state.page <= 16) {
-      const conflictIndex = state.page - 11;
+    if (state.page >= 12 && state.page <= 17) {
+      const conflictIndex = state.page - 12;
       options = DATA.conflicts[conflictIndex].options;
       selectedValues = [state.answers.conflicts[conflictIndex]].filter(Boolean);
       valid = selectedValues.length === 1;
@@ -704,8 +744,8 @@
   }
 
   function selectChoice(index) {
-    if (state.page >= 11 && state.page <= 16) {
-      const conflictIndex = state.page - 11;
+    if (state.page >= 12 && state.page <= 17) {
+      const conflictIndex = state.page - 12;
       state.answers.conflicts[conflictIndex] = DATA.conflicts[conflictIndex].options[index];
     } else {
       const meta = pageMeta();
@@ -725,7 +765,7 @@
 
   function next() {
     if (state.page === 0) state.page = state.page > 1 ? state.page : 1;
-    else state.page = Math.min(19, state.page + 1);
+    else state.page = Math.min(20, state.page + 1);
     saveState(); render();
   }
 
@@ -1000,7 +1040,7 @@
     else if (action === 'theory-open') { state.theoryOpen = true; state.workshopOpen = false; saveState(); render(); }
     else if (action === 'theory-close') { state.theoryOpen = false; state.page = 0; saveState(); render(); }
     else if (action === 'resume') {
-      state.page = Math.max(1, Math.min(19, Number(state.resumePage) || 1));
+      state.page = Math.max(1, Math.min(20, Number(state.resumePage) || 1));
       state.migrationNotice = '';
       saveState(); render();
     } else if (action === 'start-over') startOver();

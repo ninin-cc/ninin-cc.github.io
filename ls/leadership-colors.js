@@ -1,7 +1,7 @@
 /**
  * 『内なる羅針盤』の魔法
  * リーダーシップの彩り算出ロジック
- * Scoring Model Ver.0.3
+ * Scoring Model Ver.0.4
  *
  * 性格・能力・適性・フロントモードを判定するものではない。
  * 今回選択された意思に含まれる彩りを可視化する。
@@ -9,7 +9,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.3';
+  const VERSION = '0.4';
   const MODES = ['W', 'K', 'N', 'A'];
   const MODE_NAMES = { W: 'ワンダー', K: 'キーパー', N: 'ナーチャー', A: 'アダプター' };
   const MODE_COLOR_NAMES = { W: 'オレンジ', K: 'ネイビー', N: 'ピンク', A: '水色' };
@@ -190,11 +190,12 @@
   }
 
   function validateAnswers(a, data) {
-    const required = [['futures', 3], ['values5', 5], ['values2', 2], ['actions6', 6], ['actions3', 3], ['conflicts', data.conflicts.length]];
+    const required = [['futures6', 6], ['futures', 3], ['values5', 5], ['values2', 2], ['actions6', 6], ['actions3', 3], ['conflicts', data.conflicts.length]];
     required.forEach(([key, count]) => {
       if (!Array.isArray(a[key]) || a[key].length !== count) throw new Error(`Incomplete answers: ${key}`);
       if (key !== 'conflicts' && new Set(a[key]).size !== count) throw new Error(`Duplicate answers: ${key}`);
     });
+    if (!a.futures.every(value => a.futures6.includes(value))) throw new Error('Invalid selected futures');
     if (!a.futures.includes(a.futurePrimary)) throw new Error('Invalid primary future');
     if (!a.values2.every(value => a.values5.includes(value))) throw new Error('Invalid selected values');
     if (!a.actions3.every(value => a.actions6.includes(value))) throw new Error('Invalid selected actions');
@@ -206,8 +207,9 @@
   function calculate(answers, data = window.LS_DATA) {
     validateAnswers(answers, data);
     const future = combine([
+      { vector: getAnswerMean('futures', answers.futures6, data), weight: 0.15 },
       { vector: getAnswerMean('futures', answers.futures, data), weight: 0.30 },
-      { vector: getAnswerVector('futures', answers.futurePrimary, data), weight: 0.70 }
+      { vector: getAnswerVector('futures', answers.futurePrimary, data), weight: 0.55 }
     ]);
     const value = combine([
       { vector: getAnswerMean('values', answers.values5, data), weight: 0.30 },
