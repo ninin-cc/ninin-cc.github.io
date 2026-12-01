@@ -3,25 +3,26 @@
 
   const labels = items => items.map(item => item.label);
   const idMap = items => Object.fromEntries(items.map(item => [item.label, item.id]));
+  const keywordMap = items => Object.fromEntries(items.filter(item => item.keyword).map(item => [item.label, item.keyword]));
 
   // 採点対象の選択肢は、表示順や文言ではなく安定IDで管理する。
   const futureItems = [
-    { id: 'future_expand', label: '規模や活動範囲が広がるムレ' },
-    { id: 'future_align_principles', label: '理念や目的を共有し、同じ方向へ進むムレ' },
-    { id: 'future_cooperate', label: '仲間が互いに理解し、協力するムレ' },
-    { id: 'future_stabilize', label: '変化やリスクを捉え、安定して活動するムレ' },
-    { id: 'future_transform', label: 'あり方を変え、新しい未来をつくるムレ' },
-    { id: 'future_execute_plan', label: '計画したことを着実に実行するムレ' },
-    { id: 'future_respect', label: '一人ひとりを尊重し、支え合うムレ' },
-    { id: 'future_resources', label: '必要な環境や資源が整ったムレ' },
-    { id: 'future_new_value', label: '今までにない役割や価値を生み出すムレ' },
-    { id: 'future_improve_performance', label: '課題を改善し、成果を積み重ねるムレ' },
-    { id: 'future_growth', label: '人が育ち、互いの力を生かすムレ' },
-    { id: 'future_flexible', label: '状況に応じて、活動の仕方を柔軟に整えるムレ' },
-    { id: 'future_new_field', label: '新しい分野や可能性に挑戦するムレ' },
-    { id: 'future_complete_role', label: '今の役割や目標をやり遂げるムレ' },
-    { id: 'future_external_cooperation', label: '他のムレと良い関係を築き、協力するムレ' },
-    { id: 'future_reorganize', label: '状況に合う役割や規模に再編するムレ' }
+    { id: 'future_expand', keyword: '規模拡大', label: '規模や活動範囲が広がるムレ' },
+    { id: 'future_transform', keyword: '組織変革', label: 'あり方を変え、新しい未来をつくるムレ' },
+    { id: 'future_new_value', keyword: '価値創造', label: '今までにない役割や価値を生み出すムレ' },
+    { id: 'future_new_field', keyword: '新地開拓', label: '新しい分野や可能性に挑戦するムレ' },
+    { id: 'future_align_principles', keyword: '理念共有', label: '理念や目的を共有し、同じ方向へ進むムレ' },
+    { id: 'future_execute_plan', keyword: '計画遂行', label: '計画したことを着実に実行するムレ' },
+    { id: 'future_improve_performance', keyword: '成果向上', label: '課題を改善し、成果を積み重ねるムレ' },
+    { id: 'future_complete_role', keyword: '使命完遂', label: '今の役割や目標をやり遂げるムレ' },
+    { id: 'future_cooperate', keyword: '相互協力', label: '仲間が互いに理解し、協力するムレ' },
+    { id: 'future_respect', keyword: '相互尊重', label: '一人ひとりを尊重し、支え合うムレ' },
+    { id: 'future_growth', keyword: '相互成長', label: '人が育ち、互いの力を生かすムレ' },
+    { id: 'future_external_cooperation', keyword: '組織連携', label: '他のムレと良い関係を築き、協力するムレ' },
+    { id: 'future_stabilize', keyword: '安定運営', label: '変化やリスクを捉え、安定して活動するムレ' },
+    { id: 'future_resources', keyword: '環境整備', label: '必要な環境や資源が整ったムレ' },
+    { id: 'future_flexible', keyword: '状況適応', label: '状況に応じて、活動の仕方を柔軟に整えるムレ' },
+    { id: 'future_reorganize', keyword: '体制調整', label: '役割や規模が、現在の活動に合うように整えられたムレ' }
   ];
 
   const valueItems = [
@@ -180,6 +181,9 @@
     actions: labels(actionItems),
     conflicts,
     firstSteps: labels(firstStepItems),
+    keywords: {
+      futures: keywordMap(futureItems)
+    },
     optionIds: {
       futures: idMap(futureItems),
       values: idMap(valueItems),

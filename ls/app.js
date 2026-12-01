@@ -26,8 +26,11 @@
     '新しい分野や可能性へ挑戦したい': '新しい分野や可能性に挑戦するムレ',
     '今のムレの役割や目標をやり遂げたい': '今の役割や目標をやり遂げるムレ',
     '他のムレと良い関係を築き、協力したい': '他のムレと良い関係を築き、協力するムレ',
-    '状況に合う役割や規模へ再編したい': '状況に合う役割や規模に再編するムレ'
+    '状況に合う役割や規模へ再編したい': '役割や規模が、現在の活動に合うように整えられたムレ',
+    '状況に合う役割や規模に再編するムレ': '役割や規模が、現在の活動に合うように整えられたムレ',
+    '状況に応じて、役割や規模を適切に整えるムレ': '役割や規模が、現在の活動に合うように整えられたムレ'
   });
+  const migrateFutureLabel = value => FUTURE_LABEL_MIGRATIONS[value] || value;
 
   function colorGraphWidth(score) {
     const normalized = (Number(score) - COLOR_GRAPH_MIN) / (COLOR_GRAPH_MAX - COLOR_GRAPH_MIN) * 100;
@@ -139,10 +142,6 @@
         restored.schemaVersion = 8;
       }
       if (savedSchema < 9) {
-        const migrateFutureLabel = value => FUTURE_LABEL_MIGRATIONS[value] || value;
-        restored.answers.futures6 = (restored.answers.futures6 || []).map(migrateFutureLabel);
-        restored.answers.futures = (restored.answers.futures || []).map(migrateFutureLabel);
-        restored.answers.futurePrimary = migrateFutureLabel(restored.answers.futurePrimary);
         restored.schemaVersion = 9;
       }
       if (savedSchema < 10) {
@@ -177,6 +176,9 @@
         }
         restored.schemaVersion = 11;
       }
+      restored.answers.futures6 = (restored.answers.futures6 || []).map(migrateFutureLabel);
+      restored.answers.futures = (restored.answers.futures || []).map(migrateFutureLabel);
+      restored.answers.futurePrimary = migrateFutureLabel(restored.answers.futurePrimary);
       ['groupFirst', 'groupFinal'].forEach(key => {
         if (restored.answers[key] === '会社を越えたビジネス上のムレ') {
           restored.answers[key] = '会社以外のビジネス上のムレ';
@@ -573,8 +575,8 @@
     { key: 'directGroup', step: 1, type: 'single', title: 'あなたが今、直接所属している最小単位のムレは何ですか？', note: 'プライベートではなく、ビジネスにおいて考えてください。', options: () => DATA.directGroups, who: 'haruka', talk: '今、直接所属している一番小さなムレを選んでくださいね。' },
     { key: 'groupFirst', step: 1, type: 'single', title: 'あなたが今、一番大切にしたいムレは何ですか？', note: '', options: () => DATA.groups, who: 'refrem', talk: 'ムレの大きさに優劣はないぞい。おぬしの心が今、どこへ向いておるか……直感で選んでみるのじゃ。' },
     { key: 'futures6', step: 2, type: 'multi', min: 6, max: 6, exact: true, title: 'そのムレを、どんなムレにしたいですか？', note: '気になるものを、必ず6つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を6つ選ぶのじゃ。' },
-    { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: 'その中から、特に望んでいる未来を3つ選んでください。', note: '先ほど選んだ6つの中から、今のあなたが特に望む未来を3つ選びます。', options: () => state.answers.futures6, who: 'haruka', talk: 'その中から、特に望んでいる3つを選んでくださいね。' },
-    { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => state.answers.futures, who: 'haruka', talk: 'その中から、一番望んでいる未来を選んでくださいね。' },
+    { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: 'その中から、特に望んでいる未来を3つ選んでください。', note: '先ほど選んだ6つの中から、今のあなたが特に望む未来を3つ選びます。', options: () => DATA.futures.filter(option => state.answers.futures6.includes(option)), who: 'haruka', talk: 'その中から、特に望んでいる3つを選んでくださいね。' },
+    { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => DATA.futures.filter(option => state.answers.futures.includes(option)), who: 'haruka', talk: 'その中から、一番望んでいる未来を選んでくださいね。' },
     { key: 'values6', step: 3, type: 'multi', min: 6, max: 6, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず6つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'まずは6つ選んでくださいね。' },
     { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ6つの中から、今のあなたが特に大切にしたい価値を2つ選びます。', options: () => state.answers.values6, who: 'refrem', talk: '一つに絞る必要はないぞい。今のおぬしにとって特に大切な二つを選ぶのじゃ。' },
     { key: 'actions6', step: 4, type: 'multi', min: 6, max: 6, exact: true, title: 'そのタメに、あなた自身は何をしたいですか？', note: '現在の能力や役職にかかわらず、したい働きかけを必ず6つ選んでください。', options: () => DATA.actions, who: 'refrem', talk: '未来を描くことも、信念を実行へ移すことも、仲間と協力することも、状況を洞察して場を整備することも……すべてリーダーシップじゃ。まずは行いたい働きかけを6つ選ぶのじゃ。' },
@@ -616,10 +618,15 @@
     const valid = selectionValid && (!otherSelected || Boolean(otherValue.trim()));
     const choiceClass = isMulti ? 'choice multi' : 'choice';
     const groupQuestion = ['groupFirst', 'directGroup', 'groupFinal'].includes(meta.key);
-    const gridClass = groupQuestion ? ' two' : options.length >= 9 ? ' three' : options.length >= 4 ? ' two' : '';
+    const futureQuestion = ['futures6', 'futures', 'futurePrimary'].includes(meta.key);
+    const gridClass = futureQuestion ? ' two future-grid' : groupQuestion ? ' two' : options.length >= 9 ? ' three' : options.length >= 4 ? ' two' : '';
     const optionHtml = options.map((option, index) => {
       const selected = isMulti ? current.includes(option) : current === option;
-      return `<button class="${choiceClass}${selected ? ' selected' : ''}" data-choice="${index}" aria-pressed="${selected}">${esc(option)}</button>`;
+      const keyword = futureQuestion ? DATA.keywords?.futures?.[option] : '';
+      const content = keyword
+        ? `<span class="future-keyword">${esc(keyword)}</span><span class="future-description">${esc(option)}</span>`
+        : esc(option);
+      return `<button class="${choiceClass}${futureQuestion ? ' future-choice' : ''}${selected ? ' selected' : ''}" data-choice="${index}" aria-pressed="${selected}">${content}</button>`;
     }).join('');
     const statusText = isMulti ? `${count} 選択中 ／ ${meta.exact ? `${meta.max}つ選択` : `${meta.min}〜${meta.max}つ`}` : '';
     const statusTop = isMulti ? `<div class="selection-status selection-status-top">${statusText}</div>` : '';

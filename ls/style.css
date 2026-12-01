@@ -323,6 +323,10 @@ button:focus-visible { outline: 3px solid var(--orange); outline-offset: 4px; }
 .choice.selected { border-color: var(--accent, var(--orange)); box-shadow: inset 6px 0 var(--accent, var(--orange)), inset 0 0 18px rgba(255,255,255,.2), 0 0 15px color-mix(in srgb, var(--accent, var(--orange)) 60%, transparent); filter: brightness(1.06); }
 .choice.selected::after { border: 6px solid var(--accent, var(--orange)); background: #fff8df; box-shadow: 0 0 9px var(--accent, var(--orange)); }
 .choice.multi.selected::after { content: "✓"; display: grid; place-items: center; border: 0; background: var(--accent, var(--orange)); color: #101010; font-size: .8rem; font-weight: 900; }
+.choice.future-choice { min-height: 104px; display: grid; align-content: center; justify-items: start; gap: 6px; padding-top: 14px; padding-bottom: 14px; }
+.future-keyword { display: block; color: #542a13; font-family: "DotGothic16", "Noto Sans JP", sans-serif; font-size: clamp(1.16rem, 2.3vw, 1.42rem); font-weight: 700; line-height: 1.25; letter-spacing: .08em; text-shadow: 0 1px rgba(255,248,223,.7); }
+.future-description { display: block; color: #3a271c; font-family: "Noto Sans JP", sans-serif; font-size: clamp(.82rem, 1.55vw, .96rem); font-weight: 600; line-height: 1.55; letter-spacing: .015em; }
+.choice.future-choice.selected .future-keyword { color: #3c1b0c; }
 .other-entry { margin-top: 16px; padding: 15px; border: 1px solid rgba(230,194,128,.55); border-radius: 6px; background: rgba(0,0,0,.66); box-shadow: inset 0 0 14px rgba(230,194,128,.06); }
 .other-entry[hidden] { display: none; }
 .other-entry label { display: block; margin-bottom: 9px; color: #ffe49d; font-family: "DotGothic16", sans-serif; font-size: .84rem; }
@@ -544,6 +548,9 @@ button:focus-visible { outline: 3px solid var(--orange); outline-offset: 4px; }
   .app-shell { padding-left: 6px; padding-right: 6px; }
   .panel { border-width: 2px; }
   .content { padding: 29px 12px 31px; }
+  .choice.future-choice { min-height: 94px; gap: 5px; padding: 12px 40px 12px 13px; }
+  .future-keyword { font-size: 1.12rem; }
+  .future-description { font-size: .8rem; line-height: 1.48; }
   .welcome-hero { min-height: 300px; padding: 26px 9px 24px; background-position: 49% 45%; }
   .welcome-hero .color-mark { margin-bottom: 15px; }
   .dialogue { grid-template-columns: 62px 1fr; gap: 8px; }
