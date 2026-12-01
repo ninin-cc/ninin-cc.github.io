@@ -35,18 +35,19 @@
   }
 
   const defaultState = () => ({
-    schemaVersion: 9,
+    schemaVersion: 11,
     page: 0,
     resumePage: null,
     lorePage: null,
     theoryOpen: false,
     workshopOpen: false,
+    reviewingFromResult: false,
     migrationNotice: '',
     answers: {
       groupFirst: '', directGroup: '', futures6: [], futures: [], futurePrimary: '',
-      values5: [], values2: [],
+      values6: [], values2: [],
       actions6: [], actions3: [], actionPrimary: '',
-      conflicts: [], groupFinal: '', firstStep: '', otherTexts: {}
+      conflicts: [], groupFinal: '', firstStep: '', otherTexts: {}, customDeclaration: ''
     }
   });
 
@@ -61,6 +62,7 @@
       const restored = { ...defaultState(), ...saved, answers: { ...defaultState().answers, ...saved.answers } };
       restored.page = Number(saved.page === 0 && saved.resumePage ? saved.resumePage : saved.page) || 0;
       restored.answers.otherTexts = { ...(saved.answers.otherTexts || {}) };
+      restored.answers.customDeclaration = typeof saved.answers.customDeclaration === 'string' ? saved.answers.customDeclaration : '';
       const savedSchema = Number(saved.schemaVersion || 1);
       let returnPage = null;
       if (savedSchema < 2) {
@@ -143,6 +145,38 @@
         restored.answers.futurePrimary = migrateFutureLabel(restored.answers.futurePrimary);
         restored.schemaVersion = 9;
       }
+      if (savedSchema < 10) {
+        const hasOldValuePath = (Array.isArray(restored.answers.values5) && restored.answers.values5.length)
+          || (Array.isArray(restored.answers.values2) && restored.answers.values2.length)
+          || restored.page > 7;
+        if (hasOldValuePath) {
+          restored.answers.values6 = [];
+          restored.answers.values2 = [];
+          restored.answers.actions6 = [];
+          restored.answers.actions3 = [];
+          restored.answers.actionPrimary = '';
+          restored.answers.conflicts = [];
+          restored.answers.groupFinal = '';
+          restored.answers.firstStep = '';
+          returnPage = 7;
+          restored.migrationNotice = 'STEP03「価値を選ぶ」を6→2の段階選択へ更新しました。続きから始める場合は、STEP03から再回答してください。';
+        }
+        delete restored.answers.values5;
+        restored.schemaVersion = 10;
+      }
+      if (savedSchema < 11) {
+        const hasOldConflictPath = (Array.isArray(restored.answers.conflicts) && restored.answers.conflicts.length)
+          || restored.page > 11;
+        if (hasOldConflictPath) {
+          restored.answers.conflicts = [];
+          restored.answers.groupFinal = '';
+          restored.answers.firstStep = '';
+          restored.reviewingFromResult = false;
+          returnPage = returnPage === null ? 12 : Math.min(returnPage, 12);
+          restored.migrationNotice = 'STEP05「葛藤の中で選ぶ」の場面と選択肢を更新しました。続きから始める場合は、STEP05から再回答してください。';
+        }
+        restored.schemaVersion = 11;
+      }
       ['groupFirst', 'groupFinal'].forEach(key => {
         if (restored.answers[key] === '会社を越えたビジネス上のムレ') {
           restored.answers[key] = '会社以外のビジネス上のムレ';
@@ -174,13 +208,13 @@
       if (!restored.answers.futurePrimary && restored.page > 6) {
         returnPage = returnPage === null ? 6 : Math.min(returnPage, 6);
       }
-      if (!Array.isArray(restored.answers.values5)) restored.answers.values5 = [];
-      restored.answers.values5 = restored.answers.values5.filter(value => DATA.values.includes(value));
-      if (restored.answers.values5.length !== 5 && restored.page > 7) {
+      if (!Array.isArray(restored.answers.values6)) restored.answers.values6 = [];
+      restored.answers.values6 = restored.answers.values6.filter(value => DATA.values.includes(value));
+      if (restored.answers.values6.length !== 6 && restored.page > 7) {
         returnPage = returnPage === null ? 7 : Math.min(returnPage, 7);
       }
       if (!Array.isArray(restored.answers.values2)) restored.answers.values2 = [];
-      restored.answers.values2 = restored.answers.values2.filter(value => restored.answers.values5.includes(value));
+      restored.answers.values2 = restored.answers.values2.filter(value => restored.answers.values6.includes(value));
       if (restored.answers.values2.length !== 2 && restored.page > 8) {
         returnPage = returnPage === null ? 8 : Math.min(returnPage, 8);
       }
@@ -200,6 +234,12 @@
       if (!restored.answers.actionPrimary && restored.page > 11) {
         returnPage = returnPage === null ? 11 : Math.min(returnPage, 11);
       }
+      if (!Array.isArray(restored.answers.conflicts)) restored.answers.conflicts = [];
+      restored.answers.conflicts = DATA.conflicts.map((item, index) => item.options.includes(restored.answers.conflicts[index]) ? restored.answers.conflicts[index] : '');
+      const firstMissingConflict = restored.answers.conflicts.findIndex(answer => !answer);
+      if (firstMissingConflict >= 0 && restored.page > 12 + firstMissingConflict) {
+        returnPage = returnPage === null ? 12 + firstMissingConflict : Math.min(returnPage, 12 + firstMissingConflict);
+      }
       if (returnPage !== null && restored.page > returnPage) restored.page = returnPage;
       if (restored.page > 0) restored.resumePage = restored.page;
       restored.page = 0;
@@ -207,9 +247,53 @@
     } catch (_) { return defaultState(); }
   }
 
+  let storageWarningShown = false;
+  const HISTORY_STATE_KEY = 'leadershipWorkView';
+  let restoringHistory = false;
+  let declarationEditing = false;
+
   function saveState() {
-    if (state.page > 0) state.resumePage = state.page;
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    try {
+      if (state.page > 0) state.resumePage = state.page;
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      return true;
+    } catch (error) {
+      console.warn('回答をブラウザへ保存できませんでした:', error);
+      if (!storageWarningShown) {
+        storageWarningShown = true;
+        showToast('回答を保存できない環境です。この画面を閉じずに進めてください。');
+      }
+      return false;
+    }
+  }
+
+  function historyView() {
+    return {
+      page: state.page,
+      lorePage: state.lorePage,
+      theoryOpen: state.theoryOpen,
+      workshopOpen: state.workshopOpen,
+      reviewingFromResult: state.reviewingFromResult
+    };
+  }
+
+  function recordHistory(mode = 'push') {
+    if (restoringHistory || !window.history?.[`${mode}State`]) return;
+    try {
+      window.history[`${mode}State`]({ ...(window.history.state || {}), [HISTORY_STATE_KEY]: historyView() }, '', window.location.href);
+    } catch (error) {
+      console.warn('ブラウザ履歴を更新できませんでした:', error);
+    }
+  }
+
+  function applyHistoryView(view) {
+    if (!view || typeof view !== 'object') return false;
+    state.page = Math.max(0, Math.min(20, Number(view.page) || 0));
+    state.lorePage = Number.isInteger(view.lorePage) ? Math.max(0, Math.min(4, view.lorePage)) : null;
+    state.theoryOpen = Boolean(view.theoryOpen);
+    state.workshopOpen = Boolean(view.workshopOpen);
+    state.reviewingFromResult = Boolean(view.reviewingFromResult);
+    return true;
   }
 
   function esc(value = '') {
@@ -222,11 +306,11 @@
     return detail ? `その他（${detail}）` : 'その他';
   }
 
-  function topbar(progress = 0, label = '') {
+  function topbar(progress = 0, label = '', sectionLabel = '内なる羅針盤') {
     return `<div class="progress-dock">
       <header class="topbar">
         <button class="top-reset" data-action="go-top" type="button">最初からやり直す</button>
-        <div class="brand">内なる羅針盤</div>
+        <div class="brand">${esc(sectionLabel)}</div>
         <div class="step-count">${esc(label)}</div>
       </header>
       <div class="progress-track" role="progressbar" aria-label="${esc(label || '進捗')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}">
@@ -440,7 +524,6 @@
         <button class="skip-guide" data-action="skip-guide">二度目なので説明なしで始める</button>
         <button class="workshop-button" data-action="workshop-open">このアプリをワークで使う場合の注意と使い方</button>
         <button class="theory-button" data-action="theory-open">このワークの理論的背景</button>
-        <p class="notice">これは能力や適性を評価する診断ではありません。<br>選択を通じて、今のあなたの意思を見つけるワークです。</p>
       </div>
     </div></main>`;
   }
@@ -492,20 +575,20 @@
     { key: 'futures6', step: 2, type: 'multi', min: 6, max: 6, exact: true, title: 'そのムレを、どんなムレにしたいですか？', note: '気になるものを、必ず6つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を6つ選ぶのじゃ。' },
     { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: 'その中から、特に望んでいる未来を3つ選んでください。', note: '先ほど選んだ6つの中から、今のあなたが特に望む未来を3つ選びます。', options: () => state.answers.futures6, who: 'haruka', talk: 'その中から、特に望んでいる3つを選んでくださいね。' },
     { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => state.answers.futures, who: 'haruka', talk: 'その中から、一番望んでいる未来を選んでくださいね。' },
-    { key: 'values5', step: 3, type: 'multi', min: 5, max: 5, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず5つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'まずは5つ選んでくださいね。' },
-    { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ5つの中から、今のあなたが特に大切にしたい価値を2つ選びます。', options: () => state.answers.values5, who: 'refrem', talk: '一つに絞る必要はないぞい。今のおぬしにとって特に大切な二つを選ぶのじゃ。' },
+    { key: 'values6', step: 3, type: 'multi', min: 6, max: 6, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず6つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'まずは6つ選んでくださいね。' },
+    { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ6つの中から、今のあなたが特に大切にしたい価値を2つ選びます。', options: () => state.answers.values6, who: 'refrem', talk: '一つに絞る必要はないぞい。今のおぬしにとって特に大切な二つを選ぶのじゃ。' },
     { key: 'actions6', step: 4, type: 'multi', min: 6, max: 6, exact: true, title: 'そのタメに、あなた自身は何をしたいですか？', note: '現在の能力や役職にかかわらず、したい働きかけを必ず6つ選んでください。', options: () => DATA.actions, who: 'refrem', talk: '未来を描くことも、信念を実行へ移すことも、仲間と協力することも、状況を洞察して場を整備することも……すべてリーダーシップじゃ。まずは行いたい働きかけを6つ選ぶのじゃ。' },
     { key: 'actions3', step: 4, type: 'multi', min: 3, max: 3, exact: true, title: '特に行いたいことを、3つ選んでください。', note: '先ほどの選択から、あなたが力を注ぎたい働きかけを絞ります。', options: () => state.answers.actions6, who: 'haruka', talk: 'その中から、特に行いたい3つを選んでくださいね。' },
     { key: 'actionPrimary', step: 4, type: 'single', title: '最も行いたい働きかけは、どれですか？', note: '今のあなたの意思に、最も近いものを一つ選びます。', options: () => state.answers.actions3, who: 'refrem', talk: 'これが、今のおぬしのリーダーシップの中心になるのじゃ。' }
   ];
 
   const conflictTalks = [
-    { who: 'refrem', text: 'ここからは、二つの大切なものがぶつかる場面じゃ。正解は一つではないぞ。おぬしならどうしたいか、選んでみるのじゃ。' },
-    { who: 'haruka', text: '今のあなたが取りたい行動を、一つ選んでくださいね。' },
-    { who: 'refrem', text: '先ほどまでの答えと違って見えても、矛盾ではないぞい。この場面で心がどちらへ動くか、よく見つめてみるのじゃ。' },
-    { who: 'haruka', text: '今のあなたが選びたい道を、一つ選んでくださいね。' },
-    { who: 'refrem', text: 'ルールを守ることも、新しい可能性を育てることも、ムレのタメになる。何を大切にするか、おぬしの心に尋ねてみるのじゃ。' },
-    { who: 'haruka', text: '今のあなたが取りたい行動を、一つ選んでくださいね。' }
+    { who: 'refrem', text: 'ここからは、二つの大切なものがぶつかる場面じゃ。どの道にも、得るものと手放すものがある。おぬしなら何を選ぶかのぅ。' },
+    { who: 'haruka', text: '何を優先し、どの負担を引き受けるか。一つ選んでくださいね。' },
+    { who: 'refrem', text: 'どちらも守れる答えは用意しておらぬ。今のおぬしが引き受けようと思う道を選ぶのじゃ。' },
+    { who: 'haruka', text: '今の成果と将来への投資。どちらの損失を引き受けるか選んでくださいね。' },
+    { who: 'refrem', text: 'ルールにも、新しい可能性にも価値がある。じゃからこそ、何を優先するかが問われるのじゃ。' },
+    { who: 'haruka', text: '自分の意思とメンバーの意思。何を手放すかも含めて選んでくださいね。' }
   ];
 
   function pageMeta() {
@@ -542,21 +625,22 @@
     const statusTop = isMulti ? `<div class="selection-status selection-status-top">${statusText}</div>` : '';
     const statusBottom = isMulti ? `<div class="selection-status">${statusText}</div>` : '';
     const nextLabel = meta.key === 'firstStep' ? '結果を見る' : '次へ';
+    const returnToResult = state.reviewingFromResult ? '<button class="ghost review-return" data-action="return-result" type="button">結果画面へ戻る</button>' : '';
     const otherEntry = hasOther ? `<div class="other-entry" data-other-entry ${otherSelected ? '' : 'hidden'}>
       <label for="other-${meta.key}">「その他」の内容を入力してください</label>
       <input id="other-${meta.key}" type="text" data-other-input="${meta.key}" value="${esc(otherValue)}" maxlength="80" autocomplete="off" placeholder="具体的なムレを入力">
     </div>` : '';
 
-    app.innerHTML = `${topbar(progressForPage(), `STEP ${String(meta.step).padStart(2,'0')} / 06`)}
+    app.innerHTML = `${topbar(progressForPage(), `STEP ${String(meta.step).padStart(2,'0')} / 06`, `STEP ${String(meta.step).padStart(2,'0')}　${step.title}`)}
       <main class="panel" style="--accent:var(--orange)"><div class="content">
-        ${dialogue(meta.who, meta.talk)}
-        <div class="step-label">STEP ${String(meta.step).padStart(2,'0')}　${esc(step.title)}</div>
         <h1 class="question-title">${esc(meta.title)}</h1>
         ${meta.note ? `<p class="question-note">${esc(meta.note)}</p>` : ''}
         ${statusTop}
         <div class="choice-grid${gridClass}">${optionHtml}</div>
         ${otherEntry}
         ${statusBottom}
+        ${dialogue(meta.who, meta.talk)}
+        ${returnToResult}
         <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next" ${valid ? '' : 'disabled'}>${nextLabel}</button></div>
       </div></main>`;
   }
@@ -566,31 +650,83 @@
     const step = getStep(5);
     const current = state.answers.conflicts[index] || '';
     const guide = conflictTalks[index];
-    app.innerHTML = `${topbar(progressForPage(), 'STEP 05 / 06')}
+    const returnToResult = state.reviewingFromResult ? '<button class="ghost review-return" data-action="return-result" type="button">結果画面へ戻る</button>' : '';
+    app.innerHTML = `${topbar(progressForPage(), 'STEP 05 / 06', `STEP 05　${step.title}　${index + 1} / ${DATA.conflicts.length}`)}
       <main class="panel" style="--accent:var(--orange)"><div class="content">
-        ${dialogue(guide.who, guide.text)}
-        <div class="step-label">STEP 05　${step.title}　${index + 1} / ${DATA.conflicts.length}</div>
         <h1 class="question-title">あなたなら、どうしたいですか？</h1>
         <div class="scenario"><span class="scenario-title">${esc(item.title)}</span>${esc(item.text)}</div>
         <div class="choice-grid two">${item.options.map((o,i) => `<button class="choice${current === o ? ' selected' : ''}" data-choice="${i}" aria-pressed="${current === o}">${esc(o)}</button>`).join('')}</div>
+        ${dialogue(guide.who, guide.text)}
+        ${returnToResult}
         <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next" ${current ? '' : 'disabled'}>次へ</button></div>
       </div></main>`;
   }
 
-  function buildDeclaration() {
-    const a = state.answers;
-    const group = a.groupFinal ? resolvedAnswer('groupFinal') : resolvedAnswer('groupFirst');
-    const values = a.values2.join('、');
-    const actions = a.actions3.length ? a.actions3.join('、') : a.actionPrimary;
-    return `私は今、${group}を大切にしたい。\n\n現在所属するムレを、${a.futurePrimary}にしたい。\n\n特に大切にしたいのは、${values}。\n\nそのタメに私は、${actions}を通じて、ムレに働きかけたい。`;
+  function normalizeGroupForComparison(value) {
+    return String(value || '').trim().replace(/^自分の/, '');
   }
 
-  function renderDeclaration() {
-    const paragraphs = buildDeclaration()
+  function normalizeSentenceEnd(value) {
+    const body = String(value || '').trim().replace(/[。．.!！?？]+$/u, '');
+    return body ? `${body}。` : '';
+  }
+
+  function declarationGroup(key) {
+    if (state.answers[key] !== 'その他') return resolvedAnswer(key);
+    return String(state.answers.otherTexts?.[key] || '').trim() || 'その他';
+  }
+
+  function buildDefaultDeclaration(colorResult) {
+    const a = state.answers;
+    const directGroup = declarationGroup('directGroup');
+    const targetGroup = a.groupFinal ? declarationGroup('groupFinal') : declarationGroup('groupFirst');
+    const hasDistinctDirectGroup = directGroup
+      && directGroup !== '特定のムレには所属していない'
+      && normalizeGroupForComparison(directGroup) !== normalizeGroupForComparison(targetGroup);
+    const opening = hasDistinctDirectGroup
+      ? `私は今、${directGroup}の一員として、${targetGroup}を大切にしたい。`
+      : `私は今、${targetGroup}を大切にしたい。`;
+    const future = `そのムレを『${a.futurePrimary}』へと近づけていきたい。`;
+    const values = `拠り所にするのは、${a.values2[0]}と${a.values2[1]}。`;
+    const subactions = a.actions3.filter(action => action !== a.actionPrimary);
+    const action = subactions.length
+      ? `まずは『${a.actionPrimary}』ことを軸に、${subactions.map(item => `「${item}」`).join('、')}といった働きかけを重ねていく。`
+      : `まずは『${a.actionPrimary}』ことを軸に、ムレへ働きかけていく。`;
+    const stance = colorResult ? window.LS_COLORS?.buildConflictStance(colorResult) : '';
+    const firstStep = `その最初の一歩として、${normalizeSentenceEnd(a.firstStep)}`;
+    return [opening, future, values, action, [stance, firstStep].filter(Boolean).join('')].join('\n\n');
+  }
+
+  function buildDeclaration(colorResult = calculateColorResult()) {
+    return state.answers.customDeclaration || buildDefaultDeclaration(colorResult);
+  }
+
+  function declarationHtml(text) {
+    return String(text)
       .split(/\n{2,}/)
-      .map(paragraph => `<p>${esc(paragraph)}</p>`)
+      .map(paragraph => `<p>${esc(paragraph).replace(/\n/g, '<br>')}</p>`)
       .join('');
-    return `<div class="declaration" aria-label="私のリーダーシップ宣言">${paragraphs}</div>`;
+  }
+
+  function renderDeclaration(colorResult) {
+    const text = buildDeclaration(colorResult);
+    const edited = Boolean(state.answers.customDeclaration);
+    const editor = declarationEditing
+      ? `<div class="declaration-editor">
+          <label for="declaration-text">私のリーダーシップを、自分の言葉に整える</label>
+          <textarea id="declaration-text" data-declaration-input maxlength="800">${esc(text)}</textarea>
+          <div class="declaration-editor-actions">
+            <button class="primary" data-action="declaration-save" type="button">保存する</button>
+            <button class="secondary" data-action="declaration-reset" type="button">元の文章に戻す</button>
+            <button class="ghost" data-action="declaration-cancel" type="button">キャンセル</button>
+          </div>
+        </div>`
+      : `<button class="declaration-edit-button secondary" data-action="declaration-edit" type="button">自分の言葉に整える</button>`;
+    return `<div class="declaration-wrap">
+      <div class="declaration" aria-label="私のリーダーシップ宣言">${declarationHtml(text)}</div>
+      ${edited ? '<p class="declaration-edited-label">自分の言葉に整えました</p>' : ''}
+      ${editor}
+    </div>`;
   }
 
   function calculateColorResult() {
@@ -602,7 +738,7 @@
     }
   }
 
-  function renderLeadershipColors(result) {
+  function renderLeadershipColors(result, context = {}) {
     if (!result) return '';
     const colors = window.LS_COLORS;
     const descriptions = {
@@ -619,21 +755,21 @@
         <div class="color-score-track" role="meter" aria-label="${esc(colors.MODE_NAMES[mode])}" aria-valuemin="${COLOR_GRAPH_MIN}" aria-valuemax="${COLOR_GRAPH_MAX}" aria-valuenow="${score.toFixed(4)}"><i style="width:${visualWidth.toFixed(4)}%"></i></div>
       </div>`;
     }).join('');
-    const comment = colors.buildComment(result);
+    const comment = colors.buildComment(result, context);
     return `<section class="leadership-colors" aria-labelledby="leadership-colors-title">
       <p class="colors-kicker">RIESM<span class="tm-mark" aria-hidden="true">™</span> LEADERSHIP COLORS</p>
       <h2 id="leadership-colors-title">そなたのリーダーシップの彩り</h2>
       <p class="colors-intro">今回選んだ未来・価値・働きかけ・葛藤場面での判断・最初の一歩に、4つの彩りがどのように含まれているかを表しています。</p>
       <div class="color-score-list">${bars}</div>
       ${dialogue('refrem', comment)}
-      <p class="colors-disclaimer">この彩りは、今回のワークで選択された回答に含まれるRIESM<span class="tm-mark" aria-hidden="true">™</span>の4モードの要素を、RIESM独自の概念に基づく試験的な配点ルールで可視化したものです。性格や能力、適性、フロントモードを測定するものではありません。</p>
+      <p class="colors-disclaimer">この彩りは、今回のワークで選択された回答に含まれる「<a href="../riesm/index.html#term-modes" target="_blank" rel="noopener noreferrer">RIESM<span class="tm-mark" aria-hidden="true">™</span>の4モード</a>」の要素から作成されています。</p>
     </section>`;
   }
 
-  function buildColorCopyBlock(result) {
+  function buildColorCopyBlock(result, context = {}) {
     if (!result) return '';
     const colors = window.LS_COLORS;
-    return `\n\n【そなたのリーダーシップの彩り】\n${colors.buildComment(result)}\n\nこの彩りは、今回選択した回答に含まれる4モードの要素を可視化したものであり、性格・能力・適性・フロントモードを測定するものではありません。\n\n【最後の問い】\n${FINAL_REFLECTION_QUESTION}`;
+    return `\n\n【そなたのリーダーシップの彩り】\n${colors.buildComment(result, context)}\n\nこの彩りは、今回のワークで選択された回答に含まれる「RIESM™の4モード」の要素から作成されています。\n\n【最後の問い】\n${FINAL_REFLECTION_QUESTION}`;
   }
 
   function buildCopyText() {
@@ -642,8 +778,9 @@
     const finalGroup = resolvedAnswer('groupFinal');
     const change = firstGroup === finalGroup ? '最初に選んだ意思を、改めて確認しました。' : `「${firstGroup}」から「${finalGroup}」へ、大切にしたいムレが変化しました。`;
     const conflicts = DATA.conflicts.map((c,i) => `・${c.title}：${a.conflicts[i]}`).join('\n');
-    const colorBlock = buildColorCopyBlock(calculateColorResult());
-    return `私のリーダーシップ\n\n${buildDeclaration()}${colorBlock}\n\n【私が望む未来】\n${a.futurePrimary}\n\n【特に大切にしたい価値】\n${a.values2.join('、')}\n\n【最も行いたい働きかけ】\n${a.actionPrimary}\n\n【葛藤場面での選択】\n${conflicts}\n\n【私の最初の一歩】\n${a.firstStep}\n\n【ワークを通じた変化】\n${change}\n\nこれは能力や適性の評価ではなく、今の私の意思を見つめた記録です。`;
+    const colorResult = calculateColorResult();
+    const colorBlock = buildColorCopyBlock(colorResult, { firstGroup, finalGroup });
+    return `私のリーダーシップ\n\n${buildDeclaration(colorResult)}${colorBlock}\n\n【私が望む未来】\n${a.futurePrimary}\n\n【特に大切にしたい価値】\n${a.values2.join('、')}\n\n【最も行いたい働きかけ】\n${a.actionPrimary}\n\n【葛藤場面での選択】\n${conflicts}\n\n【私の最初の一歩】\n${a.firstStep}\n\n【ワークを通じた変化】\n${change}\n\nこれは能力や適性の評価ではなく、今の私の意思を見つめた記録です。`;
   }
 
   function renderResult() {
@@ -653,9 +790,10 @@
     const directGroup = resolvedAnswer('directGroup');
     const changed = firstGroup !== finalGroup;
     const colorResult = calculateColorResult();
+    const context = { firstGroup, finalGroup };
     const conflictTags = DATA.conflicts.map((c,i) => `<span class="tag">${esc(c.title)}：${esc(a.conflicts[i])}</span>`).join('');
     app.innerHTML = `${topbar(100, 'COMPLETE')}<main class="panel result">
-      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1>${renderDeclaration()}${renderLeadershipColors(colorResult)}<div class="result-actions"><button class="primary" data-action="save-image">画像で保存</button><button class="secondary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div></section>
+      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1>${renderDeclaration(colorResult)}${renderLeadershipColors(colorResult, context)}<div class="result-actions"><button class="primary" data-action="save-image">画像で保存</button><button class="secondary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div></section>
       <section class="result-body">
         <div class="result-reflection">
           ${dialogue('refrem', '世の中には、そなたとは正反対のリーダーシップを発揮する者もおるのじゃ。\n\nさて、ここで問いじゃ。')}
@@ -680,8 +818,9 @@
     </main>`;
   }
 
-  function render() {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  function render({ preserveScroll = false } = {}) {
+    if (state.page !== 20) declarationEditing = false;
+    if (!preserveScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
     syncPageShell();
     if (state.workshopOpen) return renderWorkshop();
     if (state.theoryOpen) return renderTheory();
@@ -701,10 +840,15 @@
       a.futures = a.futures.filter(v => a.futures6.includes(v));
       if (!a.futures.includes(a.futurePrimary)) a.futurePrimary = '';
     }
-    if (key === 'futures') a.futurePrimary = '';
-    if (key === 'values5') a.values2 = a.values2.filter(v => a.values5.includes(v));
+    if (key === 'futures' && !a.futures.includes(a.futurePrimary)) a.futurePrimary = '';
+    if (key === 'values6') a.values2 = a.values2.filter(v => a.values6.includes(v));
     if (key === 'actions6') { a.actions3 = a.actions3.filter(v => a.actions6.includes(v)); if (!a.actions3.includes(a.actionPrimary)) a.actionPrimary = ''; }
     if (key === 'actions3' && !a.actions3.includes(a.actionPrimary)) a.actionPrimary = '';
+  }
+
+  function invalidateCustomDeclaration() {
+    state.answers.customDeclaration = '';
+    declarationEditing = false;
   }
 
   function syncChoiceUi() {
@@ -773,43 +917,43 @@
       } else state.answers[meta.key] = option;
       clearDependent(meta.key);
     }
+    invalidateCustomDeclaration();
     saveState();
     syncChoiceUi();
   }
 
   function next() {
+    declarationEditing = false;
     if (state.page === 0) state.page = state.page > 1 ? state.page : 1;
     else state.page = Math.min(20, state.page + 1);
-    saveState(); render();
+    if (state.page === 20) state.reviewingFromResult = false;
+    saveState(); recordHistory('push'); render();
   }
 
   function back() {
+    declarationEditing = false;
     state.page = Math.max(0, state.page - 1);
-    saveState(); render();
+    saveState(); recordHistory('push'); render();
   }
 
   function restart() {
     if (!confirm('保存された回答を消して、最初から始めますか？')) return;
     state = defaultState();
-    localStorage.removeItem(STORE_KEY);
+    try { localStorage.removeItem(STORE_KEY); } catch (error) { console.warn('保存済み回答を削除できませんでした:', error); }
+    recordHistory('replace');
     render();
   }
 
   function goTop() {
+    declarationEditing = false;
     if (state.page > 0) state.resumePage = state.page;
     state.page = 0;
     state.lorePage = null;
     state.theoryOpen = false;
     state.workshopOpen = false;
+    state.reviewingFromResult = false;
     saveState();
-    render();
-  }
-
-  function startOver() {
-    if (!confirm('保存された回答を消して、最初から始めますか？')) return;
-    state = defaultState();
-    state.page = 1;
-    saveState();
+    recordHistory('push');
     render();
   }
 
@@ -819,6 +963,7 @@
     if (withGuide) state.lorePage = 0;
     else state.page = 1;
     saveState();
+    recordHistory('replace');
     render();
   }
 
@@ -826,6 +971,45 @@
     state.lorePage = null;
     state.page = 1;
     saveState();
+    recordHistory('push');
+    render();
+  }
+
+  function firstIncompletePage() {
+    const a = state.answers;
+    const hasOtherDetail = key => a[key] !== 'その他' || Boolean(String(a.otherTexts?.[key] || '').trim());
+    if (!a.directGroup || !hasOtherDetail('directGroup')) return 2;
+    if (!a.groupFirst || !hasOtherDetail('groupFirst')) return 3;
+    if (!Array.isArray(a.futures6) || a.futures6.length !== 6) return 4;
+    if (!Array.isArray(a.futures) || a.futures.length !== 3 || !a.futures.every(value => a.futures6.includes(value))) return 5;
+    if (!a.futurePrimary || !a.futures.includes(a.futurePrimary)) return 6;
+    if (!Array.isArray(a.values6) || a.values6.length !== 6) return 7;
+    if (!Array.isArray(a.values2) || a.values2.length !== 2 || !a.values2.every(value => a.values6.includes(value))) return 8;
+    if (!Array.isArray(a.actions6) || a.actions6.length !== 6) return 9;
+    if (!Array.isArray(a.actions3) || a.actions3.length !== 3 || !a.actions3.every(value => a.actions6.includes(value))) return 10;
+    if (!a.actionPrimary || !a.actions3.includes(a.actionPrimary)) return 11;
+    const missingConflict = DATA.conflicts.findIndex((item, index) => !item.options.includes(a.conflicts?.[index]));
+    if (missingConflict >= 0) return 12 + missingConflict;
+    if (!a.groupFinal || !hasOtherDetail('groupFinal')) return 18;
+    if (!a.firstStep) return 19;
+    return null;
+  }
+
+  function returnToResult() {
+    declarationEditing = false;
+    const incompletePage = firstIncompletePage();
+    if (incompletePage !== null) {
+      state.page = incompletePage;
+      saveState();
+      recordHistory('push');
+      render();
+      showToast('変更により未選択になった項目があります。ここを回答すると結果へ戻れます。');
+      return;
+    }
+    state.reviewingFromResult = false;
+    state.page = 20;
+    saveState();
+    recordHistory('push');
     render();
   }
 
@@ -854,6 +1038,10 @@
     });
     if (line) lines.push(line);
     return lines.length ? lines : [''];
+  }
+
+  function wrapCanvasMultiline(context, text, maxWidth) {
+    return String(text).split('\n').flatMap(line => wrapCanvasText(context, line, maxWidth));
   }
 
   function roundedRectPath(context, x, y, width, height, radius) {
@@ -888,9 +1076,9 @@
       const measureCanvas = document.createElement('canvas');
       const measure = measureCanvas.getContext('2d');
       measure.font = '700 34px "Noto Sans JP", sans-serif';
-      const declarationParagraphs = buildDeclaration().split(/\n{2,}/).map(paragraph => wrapCanvasText(measure, paragraph, contentWidth));
+      const declarationParagraphs = buildDeclaration(result).split(/\n{2,}/).map(paragraph => wrapCanvasMultiline(measure, paragraph, contentWidth));
       const declarationHeight = declarationParagraphs.reduce((sum, lines) => sum + lines.length * 57, 0) + (declarationParagraphs.length - 1) * 26;
-      const disclaimer = '今回の選択に現れた彩りです。性格や能力、適性、フロントモードを判定するものではありません。';
+      const disclaimer = 'この彩りは、今回のワークで選択された回答に含まれる「RIESM™の4モード」の要素から作成されています。';
       measure.font = '500 21px "Noto Sans JP", sans-serif';
       const disclaimerLines = wrapCanvasText(measure, disclaimer, contentWidth - 48);
       const height = Math.ceil(80 + 42 + 92 + 42 + declarationHeight + 90 + 70 + colorLogic.MODES.length * 112 + 68 + disclaimerLines.length * 36 + 112);
@@ -1035,10 +1223,12 @@
 
   app.addEventListener('input', event => {
     const input = event.target.closest('[data-other-input]');
-    if (!input) return;
-    state.answers.otherTexts[input.dataset.otherInput] = input.value;
-    saveState();
-    syncChoiceUi();
+    if (input) {
+      state.answers.otherTexts[input.dataset.otherInput] = input.value;
+      invalidateCustomDeclaration();
+      saveState();
+      syncChoiceUi();
+    }
   });
 
   app.addEventListener('click', event => {
@@ -1049,32 +1239,61 @@
     const action = button.dataset.action;
     if (action === 'start') beginFresh(true);
     else if (action === 'skip-guide') beginFresh(false);
-    else if (action === 'workshop-open') { state.workshopOpen = true; state.theoryOpen = false; saveState(); render(); }
-    else if (action === 'workshop-close') { state.workshopOpen = false; state.page = 0; saveState(); render(); }
-    else if (action === 'theory-open') { state.theoryOpen = true; state.workshopOpen = false; saveState(); render(); }
-    else if (action === 'theory-close') { state.theoryOpen = false; state.page = 0; saveState(); render(); }
+    else if (action === 'workshop-open') { state.workshopOpen = true; state.theoryOpen = false; saveState(); recordHistory('push'); render(); }
+    else if (action === 'workshop-close') { state.workshopOpen = false; state.page = 0; saveState(); recordHistory('push'); render(); }
+    else if (action === 'theory-open') { state.theoryOpen = true; state.workshopOpen = false; saveState(); recordHistory('push'); render(); }
+    else if (action === 'theory-close') { state.theoryOpen = false; state.page = 0; saveState(); recordHistory('push'); render(); }
     else if (action === 'resume') {
       state.page = Math.max(1, Math.min(20, Number(state.resumePage) || 1));
       state.migrationNotice = '';
-      saveState(); render();
-    } else if (action === 'start-over') startOver();
+      saveState(); recordHistory('push'); render();
+    }
     else if (action === 'go-top') goTop();
-    else if (action === 'lore-next') { state.lorePage = Math.min(4, state.lorePage + 1); saveState(); render(); }
+    else if (action === 'lore-next') { state.lorePage = Math.min(4, state.lorePage + 1); saveState(); recordHistory('push'); render(); }
     else if (action === 'lore-back') {
       if (state.lorePage === 0) goTop();
-      else { state.lorePage -= 1; saveState(); render(); }
+      else { state.lorePage -= 1; saveState(); recordHistory('push'); render(); }
     }
     else if (action === 'lore-finish') finishLore();
     else if (action === 'next') next();
     else if (action === 'back') back();
     else if (action === 'restart') restart();
-    else if (action === 'review') { state.page = 2; saveState(); render(); }
+    else if (action === 'review') { state.reviewingFromResult = true; state.page = 2; saveState(); recordHistory('push'); render(); }
+    else if (action === 'return-result') returnToResult();
+    else if (action === 'declaration-edit') { declarationEditing = true; render({ preserveScroll: true }); requestAnimationFrame(() => document.querySelector('[data-declaration-input]')?.focus({ preventScroll: true })); }
+    else if (action === 'declaration-save') {
+      const input = document.querySelector('[data-declaration-input]');
+      state.answers.customDeclaration = String(input?.value || '').replace(/\r\n?/g, '\n').trim();
+      declarationEditing = false;
+      saveState();
+      render({ preserveScroll: true });
+      showToast(state.answers.customDeclaration ? '宣言文を保存しました' : '元の文章を表示しました');
+    }
+    else if (action === 'declaration-reset') {
+      state.answers.customDeclaration = '';
+      declarationEditing = false;
+      saveState();
+      render({ preserveScroll: true });
+      showToast('元の文章に戻しました');
+    }
+    else if (action === 'declaration-cancel') { declarationEditing = false; render({ preserveScroll: true }); }
     else if (action === 'save-image') saveResultImage();
     else if (action === 'copy') copyResult();
     else if (action === 'copy-reflection') copyReflectionQuestions();
     else if (action === 'print') window.print();
   });
 
+  window.addEventListener('popstate', event => {
+    const view = event.state?.[HISTORY_STATE_KEY];
+    if (!view || !applyHistoryView(view)) return;
+    declarationEditing = false;
+    restoringHistory = true;
+    saveState();
+    render();
+    restoringHistory = false;
+  });
+
   setupExternalBrowserPrompt();
+  recordHistory('replace');
   render();
 })();

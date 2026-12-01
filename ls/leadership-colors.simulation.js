@@ -63,15 +63,17 @@ function conflictVector(index, answer) {
 }
 
 function randomAnswers() {
-  const futures = pick(data.futures, 3);
-  const values5 = pick(data.values, 5);
-  const values2 = pick(values5, 2);
+  const futures6 = pick(data.futures, 6);
+  const futures = pick(futures6, 3);
+  const values6 = pick(data.values, 6);
+  const values2 = pick(values6, 2);
   const actions6 = pick(data.actions, 6);
   const actions3 = pick(actions6, 3);
   return {
+    futures6,
     futures,
     futurePrimary: one(futures),
-    values5,
+    values6,
     values2,
     actions6,
     actions3,
@@ -83,9 +85,10 @@ function randomAnswers() {
 
 function substageVectors(answers) {
   return {
-    futureBroad3: meanVector(answers.futures.map(answer => answerVector('futures', answer))),
+    futureBroad6: meanVector(answers.futures6.map(answer => answerVector('futures', answer))),
+    futureFinal3: meanVector(answers.futures.map(answer => answerVector('futures', answer))),
     futurePrimary1: answerVector('futures', answers.futurePrimary),
-    valueBroad5: meanVector(answers.values5.map(answer => answerVector('values', answer))),
+    valueBroad6: meanVector(answers.values6.map(answer => answerVector('values', answer))),
     valueFinal2: meanVector(answers.values2.map(answer => answerVector('values', answer))),
     actionBroad6: meanVector(answers.actions6.map(answer => answerVector('actions', answer))),
     actionFinal3: meanVector(answers.actions3.map(answer => answerVector('actions', answer))),
@@ -110,7 +113,7 @@ const exactTopTieCounts = {};
 const leadingCombinationCounts = {};
 const stepTotals = Object.fromEntries(steps.map(step => [step, modeObject(0)]));
 const substageNames = [
-  'futureBroad3', 'futurePrimary1', 'valueBroad5', 'valueFinal2',
+  'futureBroad6', 'futureFinal3', 'futurePrimary1', 'valueBroad6', 'valueFinal2',
   'actionBroad6', 'actionFinal3', 'actionPrimary1', 'conflict6', 'firstStep1'
 ];
 const substageTotals = Object.fromEntries(substageNames.map(name => [name, modeObject(0)]));
@@ -124,8 +127,8 @@ for (let run = 0; run < runs; run += 1) {
   const result = colors.calculate(answers, data);
   const substages = substageVectors(answers);
   const broadOnlyStepScores = {
-    future: substages.futureBroad3,
-    value: substages.valueBroad5,
+    future: substages.futureBroad6,
+    value: substages.valueBroad6,
     action: substages.actionBroad6,
     conflict: substages.conflict6,
     firstStep: substages.firstStep1
@@ -256,9 +259,10 @@ function extremeAnswers(modeIndex, direction = 'max') {
     .map((label, order) => ({ label, order, vector: conflictVector(scenarioIndex, label) }))
     .sort((a, b) => (direction === 'max' ? -1 : 1) * (a.vector[modeIndex] - b.vector[modeIndex]) || a.order - b.order)[0].label);
   return {
+    futures6: future.slice(0, 6).map(item => item.label),
     futures: future.slice(0, 3).map(item => item.label),
     futurePrimary: future[0].label,
-    values5: value.slice(0, 5).map(item => item.label),
+    values6: value.slice(0, 6).map(item => item.label),
     values2: value.slice(0, 2).map(item => item.label),
     actions6: action.slice(0, 6).map(item => item.label),
     actions3: action.slice(0, 3).map(item => item.label),
@@ -313,11 +317,11 @@ const report = {
     quantileMethod: 'R-7 linear interpolation: index=(n-1)p',
     standardDeviation: 'population standard deviation (divisor n)',
     answerGeneration: {
-      future: '3 of 8 without replacement, then 1 primary uniformly from those 3',
-      value: '5 of 16 without replacement, then 2 uniformly from those 5',
-      action: '6 of 18 without replacement, then 3 uniformly from those 6, then 1 primary uniformly from those 3',
-      conflict: '1 of 4 independently and uniformly for each of 6 scenarios',
-      firstStep: '1 of 8 uniformly',
+      future: `6 of ${data.futures.length} without replacement, then 3 uniformly from those 6, then 1 primary uniformly from those 3`,
+      value: `6 of ${data.values.length} without replacement, then 2 uniformly from those 6`,
+      action: `6 of ${data.actions.length} without replacement, then 3 uniformly from those 6, then 1 primary uniformly from those 3`,
+      conflict: `1 of 4 independently and uniformly for each of ${data.conflicts.length} scenarios`,
+      firstStep: `1 of ${data.firstSteps.length} uniformly`,
       excluded: 'groupFirst, directGroup, groupFinal (not scored)'
     }
   },

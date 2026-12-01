@@ -1,7 +1,7 @@
 /**
  * 『内なる羅針盤』の魔法
  * リーダーシップの彩り算出ロジック
- * Scoring Model Ver.0.4
+ * Scoring Model Ver.0.6
  *
  * 性格・能力・適性・フロントモードを判定するものではない。
  * 今回選択された意思に含まれる彩りを可視化する。
@@ -9,13 +9,14 @@
 (() => {
   'use strict';
 
-  const VERSION = '0.4';
+  const VERSION = '0.6';
   const MODES = ['W', 'K', 'N', 'A'];
   const MODE_NAMES = { W: 'ワンダー', K: 'キーパー', N: 'ナーチャー', A: 'アダプター' };
   const MODE_COLOR_NAMES = { W: 'オレンジ', K: 'ネイビー', N: 'ピンク', A: '水色' };
   const MODE_COLORS = { W: '#ED922E', K: '#294B78', N: '#DC86A7', A: '#65B9D8' };
   const STEP_WEIGHTS = { future: 0.20, value: 0.25, action: 0.35, conflict: 0.15, firstStep: 0.05 };
   const THRESHOLD = 8;
+  const CONFLICT_BALANCED_THRESHOLD = 8.5;
 
   // 配点ベクトルの順番は [Wonder, Keeper, Nurture, Adapter]。
   // すべて安定IDへひもづけ、表示順や文言変更による採点ずれを防ぐ。
@@ -190,14 +191,14 @@
   }
 
   function validateAnswers(a, data) {
-    const required = [['futures6', 6], ['futures', 3], ['values5', 5], ['values2', 2], ['actions6', 6], ['actions3', 3], ['conflicts', data.conflicts.length]];
+    const required = [['futures6', 6], ['futures', 3], ['values6', 6], ['values2', 2], ['actions6', 6], ['actions3', 3], ['conflicts', data.conflicts.length]];
     required.forEach(([key, count]) => {
       if (!Array.isArray(a[key]) || a[key].length !== count) throw new Error(`Incomplete answers: ${key}`);
       if (key !== 'conflicts' && new Set(a[key]).size !== count) throw new Error(`Duplicate answers: ${key}`);
     });
     if (!a.futures.every(value => a.futures6.includes(value))) throw new Error('Invalid selected futures');
     if (!a.futures.includes(a.futurePrimary)) throw new Error('Invalid primary future');
-    if (!a.values2.every(value => a.values5.includes(value))) throw new Error('Invalid selected values');
+    if (!a.values2.every(value => a.values6.includes(value))) throw new Error('Invalid selected values');
     if (!a.actions3.every(value => a.actions6.includes(value))) throw new Error('Invalid selected actions');
     if (!a.actions3.includes(a.actionPrimary)) throw new Error('Invalid primary action');
     if (!data.firstSteps.includes(a.firstStep)) throw new Error('Invalid first step');
@@ -212,7 +213,7 @@
       { vector: getAnswerVector('futures', answers.futurePrimary, data), weight: 0.55 }
     ]);
     const value = combine([
-      { vector: getAnswerMean('values', answers.values5, data), weight: 0.30 },
+      { vector: getAnswerMean('values', answers.values6, data), weight: 0.30 },
       { vector: getAnswerMean('values', answers.values2, data), weight: 0.70 }
     ]);
     const action = combine([
@@ -229,15 +230,43 @@
     const percentages = raw.map(value => value / total * 100);
     const scores = Object.fromEntries(MODES.map((mode, i) => [mode, percentages[i]]));
     const classified = classify(scores);
-    return { version: VERSION, scores, stepScores, ...classified };
+    const everydayScores = normalizeVector(combine([
+      { vector: stepScores.future, weight: 0.20 },
+      { vector: stepScores.value, weight: 0.25 },
+      { vector: stepScores.action, weight: 0.35 }
+    ]));
+    const conflictScores = normalizeVector(stepScores.conflict);
+    const everyday = { scores: everydayScores, ...classify(everydayScores) };
+    const conflictInsight = {
+      scores: conflictScores,
+      ...classify(conflictScores, { balancedThreshold: CONFLICT_BALANCED_THRESHOLD, leadThreshold: THRESHOLD })
+    };
+    const relation = everyday.pattern === 'balanced' && conflictInsight.pattern === 'balanced'
+      ? 'both_balanced'
+      : conflictInsight.pattern === 'balanced'
+        ? 'conflict_balanced'
+        : everyday.pattern === 'balanced'
+          ? 'everyday_balanced'
+          : conflictInsight.leadingModes.some(mode => everyday.leadingModes.includes(mode))
+            ? 'aligned'
+            : 'contrast';
+    const insight = { everyday, conflict: conflictInsight, relation };
+    return { version: VERSION, scores, stepScores, insight, ...classified };
   }
 
-  function classify(scores) {
+  function normalizeVector(vector) {
+    const total = vector.reduce((sum, value) => sum + value, 0);
+    if (!Number.isFinite(total) || total <= 0) throw new Error('Invalid insight score total');
+    return Object.fromEntries(MODES.map((mode, index) => [mode, vector[index] / total * 100]));
+  }
+
+  function classify(scores, options = {}) {
+    const { balancedThreshold = THRESHOLD, leadThreshold = THRESHOLD } = options;
     const ranking = MODES.map(mode => ({ mode, name: MODE_NAMES[mode], color: MODE_COLORS[mode], score: scores[mode] })).sort((a, b) => b.score - a.score);
     const highest = ranking[0].score;
     const lowest = ranking[3].score;
-    const leadingModes = ranking.filter(item => highest - item.score < THRESHOLD).map(item => item.mode);
-    const pattern = highest - lowest < THRESHOLD ? 'balanced' : leadingModes.length > 1 ? 'mixed' : 'single';
+    const leadingModes = ranking.filter(item => highest - item.score < leadThreshold).map(item => item.mode);
+    const pattern = highest - lowest < balancedThreshold ? 'balanced' : leadingModes.length > 1 ? 'mixed' : 'single';
     return { ranking, leadingModes, pattern, gap: highest - ranking[1].score };
   }
 
@@ -263,21 +292,71 @@
     A: '状況を観察・洞察し、活動条件を整備する働きかけ'
   };
 
-  function buildComment(result) {
+  const CONFLICT_AXIS_SHORT = {
+    W: '新しい可能性',
+    K: '約束した目標やルール',
+    N: '仲間の健康や納得',
+    A: '現場の負荷や条件'
+  };
+
+  const CONFLICT_STANCE_SINGLE = {
+    W: '板挟みに直面したときは、目先の安定や評価を手放してでも、新しい可能性へ踏み出す道を選ぶ。',
+    K: '板挟みに直面したときは、目の前の希望や例外よりも、約束した目標や理念・ルールを守る道を選ぶ。',
+    N: '板挟みに直面したときは、成果や自分の主張を譲ってでも、仲間の健康や納得を守る道を選ぶ。',
+    A: '板挟みに直面したときは、無理な拡大や性急な判断を止め、現場の負荷や条件を整える道を選ぶ。'
+  };
+
+  function colorTrend(result) {
     if (result.pattern === 'balanced') {
-      return 'そなたが選んだリーダーシップには、オレンジ、ネイビー、ピンク、水色の彩りが比較的均等に現れておるようじゃのぅ。\n\n可能性と未来を描くこと、理論や信念を計画と実行につなぐこと、関係を育み協力すること、状況を洞察して活動条件を整備すること。そのどれもを組み合わせようとする意思が感じられるぞ。';
+      return 'そなたが選んだリーダーシップには、オレンジ、ネイビー、ピンク、水色の彩りが比較的均等に現れておるようじゃのぅ。可能性と未来、計画と実行、関係と協力、観察と整備。そのどれもを組み合わせようとする意思が感じられるぞ。';
     } else if (result.pattern === 'mixed') {
       const names = result.leadingModes.map(mode => MODE_COLOR_NAMES[mode]).join('と');
       const workings = result.leadingModes.map(mode => MODE_SHORT[mode]).join('と、');
-      return `そなたが選んだリーダーシップには、${names}の彩りが比較的濃く現れておるようじゃのぅ。\n\n${workings}を組み合わせようとする意思が感じられるぞ。`;
+      return `そなたが選んだリーダーシップには、${names}の彩りが比較的濃く現れておるようじゃのぅ。${workings}を組み合わせようとする意思が感じられるぞ。`;
     }
     const mode = result.leadingModes[0];
-    return `そなたが選んだリーダーシップには、${MODE_COLOR_NAMES[mode]}の彩りが濃く現れておるようじゃのぅ。\n\n${MODE_SENTENCES[mode]}`;
+    return `そなたが選んだリーダーシップには、${MODE_COLOR_NAMES[mode]}の彩りが濃く現れておるようじゃのぅ。${MODE_SENTENCES[mode]}`;
+  }
+
+  function buildConflictStance(result) {
+    const conflict = result?.insight?.conflict;
+    if (!conflict || conflict.pattern === 'balanced') {
+      return '板挟みに直面したときは、一つの基準に固執せず、場面ごとに守るものと引き受ける負担を見極める。';
+    }
+    if (conflict.pattern === 'mixed') {
+      const axes = conflict.leadingModes.map(mode => CONFLICT_AXIS_SHORT[mode]).join('と');
+      const scope = conflict.leadingModes.length === 2 ? 'の両方を視野に入れながら' : 'を視野に入れながら';
+      return `板挟みに直面したときは、${axes}${scope}、場面ごとに守るものと引き受ける負担を見極める。`;
+    }
+    const mode = conflict.leadingModes?.[0] || conflict.ranking?.[0]?.mode;
+    return CONFLICT_STANCE_SINGLE[mode] || '板挟みに直面したときは、一つの基準に固執せず、場面ごとに守るものと引き受ける負担を見極める。';
+  }
+
+  function buildComment(result, context = {}) {
+    const paragraphs = [colorTrend(result)];
+    const relation = result?.insight?.relation;
+    const everydayColors = result?.insight?.everyday?.leadingModes?.map(mode => MODE_COLOR_NAMES[mode]).join('と');
+    const conflictColors = result?.insight?.conflict?.leadingModes?.map(mode => MODE_COLOR_NAMES[mode]).join('と');
+    if (relation === 'both_balanced') {
+      paragraphs.push('未来・価値・働きかけでも、葛藤の中でも、一つの彩りに偏らず幅広く見極めようとしておるようじゃ。');
+    } else if (relation === 'conflict_balanced') {
+      paragraphs.push('葛藤の中では一つの彩りに偏らず、場面ごとに守るものを見極めようとしておるようじゃ。');
+    } else if (relation === 'everyday_balanced') {
+      paragraphs.push(`未来・価値・働きかけでは4つの彩りを幅広く選んでおるが、いざ葛藤の場面になると${conflictColors}の彩りを守ろうとしておるようじゃ。`);
+    } else if (relation === 'aligned') {
+      paragraphs.push('未来・価値・働きかけについての選択と、葛藤の中で守ろうとしたものには、同じ彩りが通っておるようじゃ。');
+    } else if (relation === 'contrast') {
+      paragraphs.push(`未来・価値・働きかけについての選択には${everydayColors}の彩りが、葛藤の中での判断には${conflictColors}の彩りが現れておる。その違いも、今のおぬしを知る手がかりじゃよ。`);
+    }
+    if (context.firstGroup && context.finalGroup && context.firstGroup !== context.finalGroup) {
+      paragraphs.push(`最初に選んだ「${context.firstGroup}」から、最後には「${context.finalGroup}」へと、大切にしたいムレも変化したのぅ。`);
+    }
+    return paragraphs.slice(0, 3).join('\n\n');
   }
 
   validateConfiguration();
   window.LS_COLORS = {
-    VERSION, MODES, MODE_NAMES, MODE_COLOR_NAMES, MODE_COLORS, WEIGHTS, STEP_WEIGHTS, THRESHOLD,
-    calculate, classify, roundedScores, buildComment, resolveId
+    VERSION, MODES, MODE_NAMES, MODE_COLOR_NAMES, MODE_COLORS, WEIGHTS, STEP_WEIGHTS, THRESHOLD, CONFLICT_BALANCED_THRESHOLD,
+    calculate, classify, roundedScores, buildComment, buildConflictStance, resolveId
   };
 })();
