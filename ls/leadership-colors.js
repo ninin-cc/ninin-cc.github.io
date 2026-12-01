@@ -292,6 +292,13 @@
     A: '状況を観察・洞察し、活動条件を整備する働きかけ'
   };
 
+  const MODE_SENTENCES_BUSINESS = {
+    W: '新しい可能性を見つけ、まだ見ぬ未来を描き、ムレの未来を切り拓こうとする意思が感じられます。',
+    K: '理念や信念を拠り所に、実行計画を立て、決めたことを着実に進めようとする意思が感じられます。',
+    N: '一人ひとりとの関係を大切にし、対話と協力によって、共に進もうとする意思が感じられます。',
+    A: '周囲をよく観察して変化やリスクを捉え、必要な環境や資源を整備しようとする意思が感じられます。'
+  };
+
   const CONFLICT_AXIS_SHORT = {
     W: '新しい可能性',
     K: '約束した目標やルール',
@@ -306,16 +313,22 @@
     A: '板挟みに直面したときは、無理な拡大や性急な判断を止め、現場の負荷や条件を整える道を選ぶ。'
   };
 
-  function colorTrend(result) {
+  function colorTrend(result, business = false) {
     if (result.pattern === 'balanced') {
-      return 'そなたが選んだリーダーシップには、オレンジ、ネイビー、ピンク、水色の彩りが比較的均等に現れておるようじゃのぅ。可能性と未来、計画と実行、関係と協力、観察と整備。そのどれもを組み合わせようとする意思が感じられるぞ。';
+      return business
+        ? 'あなたが選んだリーダーシップには、オレンジ、ネイビー、ピンク、水色の彩りが比較的均等に表れているようです。可能性と未来、計画と実行、関係と協力、観察と整備を組み合わせようとする意思が感じられます。'
+        : 'そなたが選んだリーダーシップには、オレンジ、ネイビー、ピンク、水色の彩りが比較的均等に現れておるようじゃのぅ。可能性と未来、計画と実行、関係と協力、観察と整備。そのどれもを組み合わせようとする意思が感じられるぞ。';
     } else if (result.pattern === 'mixed') {
       const names = result.leadingModes.map(mode => MODE_COLOR_NAMES[mode]).join('と');
       const workings = result.leadingModes.map(mode => MODE_SHORT[mode]).join('と、');
-      return `そなたが選んだリーダーシップには、${names}の彩りが比較的濃く現れておるようじゃのぅ。${workings}を組み合わせようとする意思が感じられるぞ。`;
+      return business
+        ? `あなたが選んだリーダーシップには、${names}の彩りが比較的濃く表れているようです。${workings}を組み合わせようとする意思が感じられます。`
+        : `そなたが選んだリーダーシップには、${names}の彩りが比較的濃く現れておるようじゃのぅ。${workings}を組み合わせようとする意思が感じられるぞ。`;
     }
     const mode = result.leadingModes[0];
-    return `そなたが選んだリーダーシップには、${MODE_COLOR_NAMES[mode]}の彩りが濃く現れておるようじゃのぅ。${MODE_SENTENCES[mode]}`;
+    return business
+      ? `あなたが選んだリーダーシップには、${MODE_COLOR_NAMES[mode]}の彩りが濃く表れているようです。${MODE_SENTENCES_BUSINESS[mode]}`
+      : `そなたが選んだリーダーシップには、${MODE_COLOR_NAMES[mode]}の彩りが濃く現れておるようじゃのぅ。${MODE_SENTENCES[mode]}`;
   }
 
   function buildConflictStance(result) {
@@ -333,23 +346,24 @@
   }
 
   function buildComment(result, context = {}) {
-    const paragraphs = [colorTrend(result)];
+    const business = context.theme === 'business';
+    const paragraphs = [colorTrend(result, business)];
     const relation = result?.insight?.relation;
     const everydayColors = result?.insight?.everyday?.leadingModes?.map(mode => MODE_COLOR_NAMES[mode]).join('と');
     const conflictColors = result?.insight?.conflict?.leadingModes?.map(mode => MODE_COLOR_NAMES[mode]).join('と');
     if (relation === 'both_balanced') {
-      paragraphs.push('未来・価値・働きかけでも、葛藤の中でも、一つの彩りに偏らず幅広く見極めようとしておるようじゃ。');
+      paragraphs.push(business ? '未来・価値・働きかけでも、葛藤の中でも、一つの彩りに偏らず、幅広く見極めようとしているようです。' : '未来・価値・働きかけでも、葛藤の中でも、一つの彩りに偏らず幅広く見極めようとしておるようじゃ。');
     } else if (relation === 'conflict_balanced') {
-      paragraphs.push('葛藤の中では一つの彩りに偏らず、場面ごとに守るものを見極めようとしておるようじゃ。');
+      paragraphs.push(business ? '葛藤の中では一つの彩りに偏らず、場面ごとに守るものを見極めようとしているようです。' : '葛藤の中では一つの彩りに偏らず、場面ごとに守るものを見極めようとしておるようじゃ。');
     } else if (relation === 'everyday_balanced') {
-      paragraphs.push(`未来・価値・働きかけでは4つの彩りを幅広く選んでおるが、いざ葛藤の場面になると${conflictColors}の彩りを守ろうとしておるようじゃ。`);
+      paragraphs.push(business ? `未来・価値・働きかけでは4つの彩りを幅広く選んでいますが、葛藤の場面では${conflictColors}の彩りを守ろうとしているようです。` : `未来・価値・働きかけでは4つの彩りを幅広く選んでおるが、いざ葛藤の場面になると${conflictColors}の彩りを守ろうとしておるようじゃ。`);
     } else if (relation === 'aligned') {
-      paragraphs.push('未来・価値・働きかけについての選択と、葛藤の中で守ろうとしたものには、同じ彩りが通っておるようじゃ。');
+      paragraphs.push(business ? '未来・価値・働きかけについての選択と、葛藤の中で守ろうとしたものには、同じ彩りが通っているようです。' : '未来・価値・働きかけについての選択と、葛藤の中で守ろうとしたものには、同じ彩りが通っておるようじゃ。');
     } else if (relation === 'contrast') {
-      paragraphs.push(`未来・価値・働きかけについての選択には${everydayColors}の彩りが、葛藤の中での判断には${conflictColors}の彩りが現れておる。その違いも、今のおぬしを知る手がかりじゃよ。`);
+      paragraphs.push(business ? `未来・価値・働きかけについての選択には${everydayColors}の彩りが、葛藤の中での判断には${conflictColors}の彩りが表れています。その違いも、今のあなたを知る手がかりになるかもしれません。` : `未来・価値・働きかけについての選択には${everydayColors}の彩りが、葛藤の中での判断には${conflictColors}の彩りが現れておる。その違いも、今のおぬしを知る手がかりじゃよ。`);
     }
     if (context.firstGroup && context.finalGroup && context.firstGroup !== context.finalGroup) {
-      paragraphs.push(`最初に選んだ「${context.firstGroup}」から、最後には「${context.finalGroup}」へと、大切にしたいムレも変化したのぅ。`);
+      paragraphs.push(business ? `最初に選んだ「${context.firstGroup}」から、最後には「${context.finalGroup}」へと、大切にしたいムレも変化しましたね。` : `最初に選んだ「${context.firstGroup}」から、最後には「${context.finalGroup}」へと、大切にしたいムレも変化したのぅ。`);
     }
     return paragraphs.slice(0, 3).join('\n\n');
   }

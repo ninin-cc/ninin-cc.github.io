@@ -8,6 +8,7 @@
     haruka: { name: 'ハルカ', img: 'https://ninin-cc.github.io/cq/img/hr.png' }
   };
   const FINAL_REFLECTION_QUESTION = 'そなたとは正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？';
+  const BUSINESS_FINAL_REFLECTION_QUESTION = 'あなたとは正反対のリーダーシップを発揮している人と、同じ職場で働くことになったら、あなたはどのような行動をとりますか？';
   const COLOR_GRAPH_MIN = -10;
   const COLOR_GRAPH_MAX = 50;
   const FUTURE_LABEL_MIGRATIONS = Object.freeze({
@@ -39,6 +40,7 @@
 
   const defaultState = () => ({
     schemaVersion: 11,
+    uiTheme: 'story',
     page: 0,
     resumePage: null,
     lorePage: null,
@@ -55,6 +57,9 @@
   });
 
   let state = loadState();
+  const requestedTheme = new URLSearchParams(window.location.search).get('mode');
+  const hasRequestedTheme = requestedTheme === 'business' || requestedTheme === 'story';
+  if (hasRequestedTheme) state.uiTheme = requestedTheme;
   const app = document.querySelector('#app');
   const siteFooter = document.querySelector('.site-footer');
 
@@ -63,6 +68,7 @@
       const saved = JSON.parse(localStorage.getItem(STORE_KEY));
       if (!saved?.answers) return defaultState();
       const restored = { ...defaultState(), ...saved, answers: { ...defaultState().answers, ...saved.answers } };
+      restored.uiTheme = saved.uiTheme === 'business' ? 'business' : 'story';
       restored.page = Number(saved.page === 0 && saved.resumePage ? saved.resumePage : saved.page) || 0;
       restored.answers.otherTexts = { ...(saved.answers.otherTexts || {}) };
       restored.answers.customDeclaration = typeof saved.answers.customDeclaration === 'string' ? saved.answers.customDeclaration : '';
@@ -302,6 +308,22 @@
     return String(value).replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
   }
 
+  function isBusinessTheme() { return state.uiTheme === 'business'; }
+  function themed(storyText, businessText) { return isBusinessTheme() ? businessText : storyText; }
+  function themedOutput(value = '') { return isBusinessTheme() ? String(value).replace(/タメに/g, 'ために') : String(value); }
+  function themedReferenceOutput(value = '') {
+    const output = themedOutput(value);
+    if (!isBusinessTheme()) return output;
+    return output
+      .replace(/リフレムからの問い/g, '最後の問い')
+      .replace(/正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？/g, BUSINESS_FINAL_REFLECTION_QUESTION);
+  }
+  function finalReflectionQuestion() { return themed(FINAL_REFLECTION_QUESTION, BUSINESS_FINAL_REFLECTION_QUESTION); }
+  function themeToggleLabel() { return isBusinessTheme() ? '物語表示（RIESM亭）に切替' : 'ビジネス表示に切替'; }
+  function themeToggleButton(compact = false) {
+    return `<button class="theme-toggle${compact ? ' theme-toggle-compact' : ''}" data-action="toggle-theme" type="button" aria-label="${esc(themeToggleLabel())}">${esc(themeToggleLabel())}</button>`;
+  }
+
   function resolvedAnswer(key, value = state.answers[key]) {
     if (value !== 'その他') return value || '';
     const detail = String(state.answers.otherTexts?.[key] || '').trim();
@@ -313,6 +335,7 @@
       <header class="topbar">
         <button class="top-reset" data-action="go-top" type="button">最初からやり直す</button>
         <div class="brand">${esc(sectionLabel)}</div>
+        ${themeToggleButton(true)}
         <div class="step-count">${esc(label)}</div>
       </header>
       <div class="progress-track" role="progressbar" aria-label="${esc(label || '進捗')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}">
@@ -327,6 +350,8 @@
     const isResult = !hasReferencePage && state.lorePage === null && state.page === 20;
     if (siteFooter) siteFooter.hidden = !(isTop || isResult);
     document.body.classList.toggle('has-progress', !hasReferencePage && !isTop);
+    document.body.classList.toggle('theme-business', isBusinessTheme());
+    document.documentElement.classList.toggle('theme-business', isBusinessTheme());
   }
 
   function isInAppBrowser() {
@@ -382,7 +407,7 @@
     const right = who === 'haruka';
     return `<div class="dialogue${right ? ' right' : ''}">
       <div class="portrait"><img src="${c.img}" alt="${c.name}" width="72" height="72"></div>
-      <div class="bubble"><span class="speaker">${c.name}</span><p>${esc(text)}</p></div>
+      <div class="bubble"><span class="speaker">${c.name}</span><p>${esc(themedOutput(text))}</p></div>
     </div>`;
   }
 
@@ -390,7 +415,7 @@
     return '<div class="color-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
   }
 
-  function welcomeDetails(activeIndex = 0) {
+  function storyWelcomeDetails(activeIndex = 0) {
     const pageTitles = [
       '人間はなぜムレをつくるのじゃろう？',
       'ムレをより良くするとは？',
@@ -487,35 +512,120 @@
     </section>`;
   }
 
+  function businessWelcomeDetails(activeIndex = 0) {
+    const storyTemplate = document.createElement('template');
+    storyTemplate.innerHTML = storyWelcomeDetails(activeIndex);
+    const hierarchyFigure = (storyTemplate.content.querySelector('.hierarchy-figure')?.outerHTML || '')
+      .replace('所属しておる。', '所属しています。');
+    const guidanceFigure = storyTemplate.content.querySelector('.guidance-figure')?.outerHTML || '';
+    const pageTitles = [
+      '人はなぜムレをつくるのでしょうか？',
+      'ムレをより良くするとは？',
+      'ムレの中にもムレがある',
+      'ムレを導くのは、先頭に立つ人だけでしょうか？',
+      'あなたは、どうしたいですか？'
+    ];
+    const pageTitle = pageTitles[activeIndex] || pageTitles[0];
+    return `<section class="welcome-details business-details" aria-labelledby="details-title">
+      <div class="details-heading">
+        <span class="business-guide-badge" aria-hidden="true">GUIDE</span>
+        <div class="details-title-copy"><h2 id="details-title">${esc(pageTitle)}</h2></div>
+        <span class="lore-heading-balance" aria-hidden="true"></span>
+      </div>
+
+      <article class="lore-section">
+        <h3>人は、昔からムレをつくって生きてきました。</h3>
+        <p><strong>仲間と一緒に食べ物を探し、危険から身を守り、困ったときには助け合う。</strong></p>
+        <p><strong>一人ではできないことも、ムレをつくることで実現できるようになります。</strong></p>
+        <p><strong>それは現代でも変わりません。会社、本部、部、課、チーム、プロジェクト。現代のビジネスにも、さまざまなムレが存在しています。</strong></p>
+      </article>
+
+      <article class="lore-section">
+        <h3>RIESM<span class="tm-mark" aria-hidden="true">™</span>では、『リーダーシップ』を『ムレ』をより良くする働きかけと定義しています。</h3>
+        <p>では、ムレにとって「より良い状態」とは、どのような状態でしょうか。</p>
+        <p>昔であれば、食べ物が十分に得られること、安全な場所が確保されること、仲間と助け合いながら生きていけることでした。</p>
+        <p><strong>現代に置き換えて考えてみましょう。</strong></p>
+        <ul>
+          <li>雇用が守られ、生活が安定すること。</li>
+          <li>心も身体も健康でいられること。</li>
+          <li>仲間同士で助け合えること。</li>
+          <li>より多くの成果を生み出し、収益が増えること。</li>
+          <li>一人ひとりが成長し、ムレとしてできることが増えていくこと。</li>
+        </ul>
+        <p><strong>つまり、ムレが維持され、存続し、発展していくことです。</strong></p>
+        <p>このワークでは、それをムレにとっての「より良い状態」の基本として考えます。</p>
+      </article>
+
+      <article class="lore-section">
+        <h3>あなたはいくつのムレに所属しているでしょうか。</h3>
+        <p>例えば、課に所属しながら、部、本部、会社にも同時に所属していることがあります。ムレの中にムレがあり、その中にもまたムレがあります。</p>
+        ${hierarchyFigure}
+        <p>ここで重要なのは、課にとって良いことが、必ずしも部にとって良いこととは限らないという点です。</p>
+        <p>部を発展させるために、ある課を大きくすることもあれば、小さくすることもあります。別の課と統合したり、その課の役割を終えたりすることもあります。</p>
+        <p><strong>どのムレのために考えるかによって、「より良い状態」は変わります。</strong></p>
+        <p>大きなムレを大切にする人が、小さなムレを大切にする人より優れているということではありません。</p>
+      </article>
+
+      <article class="lore-section">
+        <h3>ムレを導くさまざまな方法</h3>
+        <p><strong>リーダーシップと聞くと、ムレの先頭に立ち、仲間を引っ張る姿を思い浮かべるかもしれません。</strong></p>
+        <p><strong>一方で、後ろから支える人、横に並んで共に歩む人、安心して活動できるように環境を整える人、新しい道を見つける人、知恵を共有する人もいます。</strong></p>
+        ${guidanceFigure}
+        <p>これらはすべて、ムレをより良い状態へ導く働きかけです。</p>
+        <blockquote><strong>リーダーシップとは、ムレの維持・存続・発展を目的として、そのムレをより良い状態へと導く働きかけを指します。</strong></blockquote>
+        <p><strong>リーダーシップを発揮するために、リーダーという役職に就く必要はありません。ムレのどこにいても、リーダーシップを発揮することはできます。</strong></p>
+      </article>
+
+      <article class="lore-section">
+        <h3>あなたが今、一番大切にしたいムレは何でしょうか。</h3>
+        <p><strong>何を守りたいのか。何を変えたいのか。何を生み出したいのか。そして、そのために自分自身は何をしたいのか。これから、いくつかの選択を重ねながら、あなた自身の意思を少しずつ明らかにしていきます。</strong></p>
+        <p><strong>正解を探す必要はありません。できるか、できないかということも、今は考えなくて構いません。大切なのは、あなたがどうしたいのかということです。</strong></p>
+        <p class="lore-closing">これは診断ではありません。<strong>あなた自身のリーダーシップを見つけるための探究です。</strong></p>
+      </article>
+    </section>`;
+  }
+
+  function welcomeDetails(activeIndex = 0) {
+    return isBusinessTheme() ? businessWelcomeDetails(activeIndex) : storyWelcomeDetails(activeIndex);
+  }
+
   function renderWelcome() {
     const hasProgress = Number(state.resumePage) > 0;
+    const eyebrow = themed('- RIESM亭での語らい -', '- 自己理解・リーダーシップ探究ワーク -');
+    const mainTitle = themed('『内なる羅針盤』の魔法', '内なる羅針盤');
+    const subTitle = themed('～リーダーシップの彩りを探ろう～', '～リーダーシップの彩りを探るワーク～');
+    const openingGuide = themed('今日観てみるのは、おぬしの『リーダーシップ』の彩りじゃ。', '今日見つめてみるのは、あなたの『リーダーシップ』の彩りです。');
+    const followupGuide = themed('さて…\nおぬしは、どの『ムレ』を、『どうしたい』のかのぅ？', 'あなたは今、どの『ムレ』を、『どうしたい』と考えていますか？');
     app.innerHTML = `<main class="panel"><div class="content welcome">
       <div class="welcome-hero">
         <div class="welcome-hero-copy">
           ${colorMarks()}
-          <p class="eyebrow">- RIESM亭での語らい -</p>
-          <h1 class="hero-title"><span class="magic-title">『内なる羅針盤』の魔法</span><span class="work-title">～リーダーシップの彩りを探ろう～</span></h1>
+          <p class="eyebrow">${esc(eyebrow)}</p>
+          <h1 class="hero-title"><span class="magic-title">${esc(mainTitle)}</span><span class="work-title">${esc(subTitle)}</span></h1>
         </div>
       </div>
+      <div class="theme-switch-bar"><span>${isBusinessTheme() ? 'ビジネスモード' : '物語モード（RIESM亭）'}</span>${themeToggleButton()}</div>
 
       <section class="quick-guide" aria-label="最初に知っておきたいこと">
-        ${dialogue('refrem', '今日観てみるのは、おぬしの『リーダーシップ』の彩りじゃ。')}
+        ${dialogue('refrem', openingGuide)}
         <div class="definition-grid">
           <article class="definition-card definition-leadership">
             <span class="definition-icon" aria-hidden="true">⚑</span>
             <h2>『リーダーシップ』とは？</h2>
-            <p>ムレの維持・存続・発展を目的として、そのムレをより良い状態へと導く働きかけのことじゃ。</p>
-            <p>つまり、先頭に立つことだけではない。後ろから支えることも、並んで共に歩むこと、内側から働きかける事もリーダーシップなのじゃよ。</p>
+            ${isBusinessTheme()
+              ? '<p>ムレの維持・存続・発展を目的として、そのムレをより良い状態へと導く働きかけのことです。</p><p>先頭に立つことだけではありません。後ろから支えること、並んで共に歩むこと、内側から働きかけることもすべてリーダーシップです。</p>'
+              : '<p>ムレの維持・存続・発展を目的として、そのムレをより良い状態へと導く働きかけのことじゃ。</p><p>つまり、先頭に立つことだけではない。後ろから支えることも、並んで共に歩むこと、内側から働きかける事もリーダーシップなのじゃよ。</p>'}
           </article>
           <article class="definition-card definition-mure">
             <span class="definition-icon" aria-hidden="true">♟</span>
             <h2>『ムレ』とは？</h2>
-            <p>人間は、互いに助け合いながら生きるタメに、ムレをつくるのじゃ。</p>
-            <p>このワークでは、会社、本部、部、課、チームなど、ビジネスにおいて人が集まり、共に活動する集団を「ムレ」と呼ぶぞ。</p>
+            ${isBusinessTheme()
+              ? '<p>人は互いに助け合いながら生きるために、集団をつくります。</p><p>このワークでは、会社、本部、部、課、チームなど、ビジネスにおいて人が集まり共に活動する集団を「ムレ」と呼びます。</p>'
+              : '<p>人間は、互いに助け合いながら生きるタメに、ムレをつくるのじゃ。</p><p>このワークでは、会社、本部、部、課、チームなど、ビジネスにおいて人が集まり、共に活動する集団を「ムレ」と呼ぶぞ。</p>'}
           </article>
         </div>
         <div class="quick-guide-followup">
-          ${dialogue('refrem', 'さて…\nおぬしは、どの『ムレ』を、『どうしたい』のかのぅ？')}
+          ${dialogue('refrem', followupGuide)}
         </div>
       </section>
 
@@ -533,7 +643,7 @@
   function renderTheory() {
     app.innerHTML = `<main class="panel theory-page"><div class="content">
       <div class="theory-nav theory-nav-top"><button class="ghost" data-action="theory-close">TOPへ戻る</button></div>
-      <article class="theory-article">${window.LS_THEORY_HTML || ''}</article>
+      <article class="theory-article">${themedOutput(window.LS_THEORY_HTML || '')}</article>
       <div class="theory-nav"><button class="primary" data-action="theory-close">TOPへ戻る</button></div>
     </div></main>`;
   }
@@ -541,7 +651,7 @@
   function renderWorkshop() {
     app.innerHTML = `<main class="panel workshop-page"><div class="content">
       <div class="workshop-nav workshop-nav-top"><button class="ghost" data-action="workshop-close">TOPへ戻る</button></div>
-      <article class="workshop-article">${window.LS_WORKSHOP_HTML || ''}</article>
+      <article class="workshop-article">${themedReferenceOutput(window.LS_WORKSHOP_HTML || '')}</article>
       <div class="workshop-nav"><button class="primary" data-action="workshop-close">TOPへ戻る</button></div>
     </div></main>`;
   }
@@ -565,40 +675,40 @@
 
   function renderIntro() {
     app.innerHTML = `${topbar(2, 'PROLOGUE')}<main class="panel"><div class="content">
-      ${dialogue('refrem', '誰しも、心の中に羅針盤を持っておるのじゃ。\n\n今日は、その羅針盤を一緒にのぞいてみようかのぅ。')}
-      ${dialogue('haruka', 'できるかどうかより、まず「どうしたいか」を選んでみましょう♪')}
+      ${dialogue('refrem', themed('誰しも、心の中に羅針盤を持っておるのじゃ。\n\n今日は、その羅針盤を一緒にのぞいてみようかのぅ。', '誰しも、心の中に羅針盤を持っています。\n\n今日は、その羅針盤を一緒に見つめてみましょう。'))}
+      ${dialogue('haruka', themed('できるかどうかより、まず「どうしたいか」を選んでみましょう♪', '今の自分にできるかどうかよりも、まず「どうしたいか」を基準に選んでみてください。'))}
       <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next">はじめる</button></div>
     </div></main>`;
   }
 
   const screens = [
-    { key: 'directGroup', step: 1, type: 'single', title: 'あなたが今、直接所属している最小単位のムレは何ですか？', note: 'プライベートではなく、ビジネスにおいて考えてください。', options: () => DATA.directGroups, who: 'haruka', talk: '今、直接所属している一番小さなムレを選んでくださいね。' },
-    { key: 'groupFirst', step: 1, type: 'single', title: 'あなたが今、一番大切にしたいムレは何ですか？', note: '', options: () => DATA.groups, who: 'refrem', talk: 'ムレの大きさに優劣はないぞい。おぬしの心が今、どこへ向いておるか……直感で選んでみるのじゃ。' },
-    { key: 'futures6', step: 2, type: 'multi', min: 6, max: 6, exact: true, title: 'そのムレを、どんなムレにしたいですか？', note: '気になるものを、必ず6つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を6つ選ぶのじゃ。' },
-    { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: 'その中から、特に望んでいる未来を3つ選んでください。', note: '先ほど選んだ6つの中から、今のあなたが特に望む未来を3つ選びます。', options: () => DATA.futures.filter(option => state.answers.futures6.includes(option)), who: 'haruka', talk: 'その中から、特に望んでいる3つを選んでくださいね。' },
-    { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => DATA.futures.filter(option => state.answers.futures.includes(option)), who: 'haruka', talk: 'その中から、一番望んでいる未来を選んでくださいね。' },
-    { key: 'values6', step: 3, type: 'multi', min: 6, max: 6, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず6つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'まずは6つ選んでくださいね。' },
-    { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ6つの中から、今のあなたが特に大切にしたい価値を2つ選びます。', options: () => state.answers.values6, who: 'refrem', talk: '一つに絞る必要はないぞい。今のおぬしにとって特に大切な二つを選ぶのじゃ。' },
-    { key: 'actions6', step: 4, type: 'multi', min: 6, max: 6, exact: true, title: 'そのタメに、あなた自身は何をしたいですか？', note: '現在の能力や役職にかかわらず、したい働きかけを必ず6つ選んでください。', options: () => DATA.actions, who: 'refrem', talk: '未来を描くことも、信念を実行へ移すことも、仲間と協力することも、状況を洞察して場を整備することも……すべてリーダーシップじゃ。まずは行いたい働きかけを6つ選ぶのじゃ。' },
-    { key: 'actions3', step: 4, type: 'multi', min: 3, max: 3, exact: true, title: '特に行いたいことを、3つ選んでください。', note: '先ほどの選択から、あなたが力を注ぎたい働きかけを絞ります。', options: () => state.answers.actions6, who: 'haruka', talk: 'その中から、特に行いたい3つを選んでくださいね。' },
-    { key: 'actionPrimary', step: 4, type: 'single', title: '最も行いたい働きかけは、どれですか？', note: '今のあなたの意思に、最も近いものを一つ選びます。', options: () => state.answers.actions3, who: 'refrem', talk: 'これが、今のおぬしのリーダーシップの中心になるのじゃ。' }
+    { key: 'directGroup', step: 1, type: 'single', title: 'あなたが今、直接所属している最小単位のムレは何ですか？', note: 'プライベートではなく、ビジネスにおいて考えてください。', options: () => DATA.directGroups, who: 'haruka', talk: '今、直接所属している一番小さなムレを選んでくださいね。', businessTalk: '今、直接所属している一番小さなムレを選んでください。' },
+    { key: 'groupFirst', step: 1, type: 'single', title: 'あなたが今、一番大切にしたいムレは何ですか？', note: '', options: () => DATA.groups, who: 'refrem', talk: 'ムレの大きさに優劣はないぞい。おぬしの心が今、どこへ向いておるか……直感で選んでみるのじゃ。', businessTalk: 'ムレの大きさに優劣はありません。今のあなたの関心がどこに向いているか、直感で選んでみてください。' },
+    { key: 'futures6', step: 2, type: 'multi', min: 6, max: 6, exact: true, title: 'そのムレを、どんなムレにしたいですか？', note: '気になるものを、必ず6つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を6つ選ぶのじゃ。', businessTalk: '実現できるかどうかはいったん脇に置き、あなたが望む未来を6つ選んでください。' },
+    { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: 'その中から、特に望んでいる未来を3つ選んでください。', note: '先ほど選んだ6つの中から、今のあなたが特に望む未来を3つ選びます。', options: () => DATA.futures.filter(option => state.answers.futures6.includes(option)), who: 'haruka', talk: 'その中から、特に望んでいる3つを選んでくださいね。', businessTalk: '先ほど選んだ中から、特に実現したい未来を3つ選んでください。' },
+    { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => DATA.futures.filter(option => state.answers.futures.includes(option)), who: 'haruka', talk: 'その中から、一番望んでいる未来を選んでくださいね。', businessTalk: 'その中から、今のあなたが最も実現したい未来を一つ選んでください。' },
+    { key: 'values6', step: 3, type: 'multi', min: 6, max: 6, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず6つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'まずは6つ選んでくださいね。', businessTalk: '今のあなたが大切にしたいものを、まず6つ選んでください。' },
+    { key: 'values2', step: 3, type: 'multi', min: 2, max: 2, exact: true, title: '特に大切にしたいものを、2つ選んでください。', note: '先ほど選んだ6つの中から、今のあなたが特に大切にしたい価値を2つ選びます。', options: () => state.answers.values6, who: 'refrem', talk: '一つに絞る必要はないぞい。今のおぬしにとって特に大切な二つを選ぶのじゃ。', businessTalk: '一つに絞る必要はありません。今のあなたにとって特に大切なものを二つ選んでください。' },
+    { key: 'actions6', step: 4, type: 'multi', min: 6, max: 6, exact: true, title: 'そのタメに、あなた自身は何をしたいですか？', businessTitle: 'そのために、あなた自身は何をしたいですか？', note: '現在の能力や役職にかかわらず、したい働きかけを必ず6つ選んでください。', options: () => DATA.actions, who: 'refrem', talk: '未来を描くことも、信念を実行へ移すことも、仲間と協力することも、状況を洞察して場を整備することも……すべてリーダーシップじゃ。まずは行いたい働きかけを6つ選ぶのじゃ。', businessTalk: '未来を描くこと、信念を実行へ移すこと、仲間と協力すること、状況を観察して環境を整えることは、すべてリーダーシップです。行いたい働きかけを6つ選んでください。' },
+    { key: 'actions3', step: 4, type: 'multi', min: 3, max: 3, exact: true, title: '特に行いたいことを、3つ選んでください。', note: '先ほどの選択から、あなたが力を注ぎたい働きかけを絞ります。', options: () => state.answers.actions6, who: 'haruka', talk: 'その中から、特に行いたい3つを選んでくださいね。', businessTalk: 'その中から、特に力を注ぎたい働きかけを3つ選んでください。' },
+    { key: 'actionPrimary', step: 4, type: 'single', title: '最も行いたい働きかけは、どれですか？', note: '今のあなたの意思に、最も近いものを一つ選びます。', options: () => state.answers.actions3, who: 'refrem', talk: 'これが、今のおぬしのリーダーシップの中心になるのじゃ。', businessTalk: '今のあなたのリーダーシップの中心に置きたい働きかけを、一つ選んでください。' }
   ];
 
   const conflictTalks = [
-    { who: 'refrem', text: 'ここからは、二つの大切なものがぶつかる場面じゃ。どの道にも、得るものと手放すものがある。おぬしなら何を選ぶかのぅ。' },
-    { who: 'haruka', text: '何を優先し、どの負担を引き受けるか。一つ選んでくださいね。' },
-    { who: 'refrem', text: 'どちらも守れる答えは用意しておらぬ。今のおぬしが引き受けようと思う道を選ぶのじゃ。' },
-    { who: 'haruka', text: '今の成果と将来への投資。どちらの損失を引き受けるか選んでくださいね。' },
-    { who: 'refrem', text: 'ルールにも、新しい可能性にも価値がある。じゃからこそ、何を優先するかが問われるのじゃ。' },
-    { who: 'haruka', text: '自分の意思とメンバーの意思。何を手放すかも含めて選んでくださいね。' }
+    { who: 'refrem', text: 'ここからは、二つの大切なものがぶつかる場面じゃ。どの道にも、得るものと手放すものがある。おぬしなら何を選ぶかのぅ。', businessText: 'ここからは、二つの大切な価値がぶつかる場面です。どちらの道にも、得るものと手放すものがあります。あなたなら何を選びますか？' },
+    { who: 'haruka', text: '何を優先し、どの負担を引き受けるか。一つ選んでくださいね。', businessText: '何を優先し、どの負担を引き受けるかを考え、一つ選んでください。' },
+    { who: 'refrem', text: 'どちらも守れる答えは用意しておらぬ。今のおぬしが引き受けようと思う道を選ぶのじゃ。', businessText: '両方を守れる選択肢はありません。今のあなたが引き受けようと思う道を選んでください。' },
+    { who: 'haruka', text: '今の成果と将来への投資。どちらの損失を引き受けるか選んでくださいね。', businessText: '今の成果と将来への投資のうち、どちらを優先し、何を手放すかを選んでください。' },
+    { who: 'refrem', text: 'ルールにも、新しい可能性にも価値がある。じゃからこそ、何を優先するかが問われるのじゃ。', businessText: 'ルールにも新しい可能性にも価値があります。だからこそ、何を優先するかが問われます。' },
+    { who: 'haruka', text: '自分の意思とメンバーの意思。何を手放すかも含めて選んでくださいね。', businessText: '自分の意思とメンバーの意思のうち、何を優先し、何を手放すかも含めて選んでください。' }
   ];
 
   function pageMeta() {
     if (state.page < 2 || state.page > 19) return null;
     if (state.page <= 11) return screens[state.page - 2];
     if (state.page <= 17) return { key: `conflict-${state.page - 12}`, step: 5, type: 'conflict', index: state.page - 12 };
-    if (state.page === 18) return { key: 'groupFinal', step: 6, type: 'single', title: '改めて、あなたが今、一番大切にしたいムレは何ですか？', note: `最初の回答は「${resolvedAnswer('groupFirst') || '未選択'}」でした。維持しても、変えてもかまいません。`, options: () => DATA.groups, who: 'haruka', talk: 'もう一度、今一番大切にしたいムレを選んでくださいね。' };
-    if (state.page === 19) return { key: 'firstStep', step: 6, type: 'single', title: 'まず実施したい「最初の一歩」は何ですか？', note: '小さくても、具体的に動けるものを一つ選びます。', options: () => DATA.firstSteps, who: 'refrem', talk: '意思は、小さな一歩で現実につながるものじゃ。明日からできそうなものを選ぶのじゃぞ。' };
+    if (state.page === 18) return { key: 'groupFinal', step: 6, type: 'single', title: '改めて、あなたが今、一番大切にしたいムレは何ですか？', note: `最初の回答は「${resolvedAnswer('groupFirst') || '未選択'}」でした。維持しても、変えてもかまいません。`, options: () => DATA.groups, who: 'haruka', talk: 'もう一度、今一番大切にしたいムレを選んでくださいね。', businessTalk: '選択を重ねた今の視点で、もう一度、一番大切にしたいムレを選んでください。' };
+    if (state.page === 19) return { key: 'firstStep', step: 6, type: 'single', title: 'まず実施したい「最初の一歩」は何ですか？', note: '小さくても、具体的に動けるものを一つ選びます。', options: () => DATA.firstSteps, who: 'refrem', talk: '意思は、小さな一歩で現実につながるものじゃ。明日からできそうなものを選ぶのじゃぞ。', businessTalk: '意思は、小さな一歩によって現実につながります。明日から実行できそうなものを選んでください。' };
     return null;
   }
 
@@ -637,16 +747,18 @@
       <label for="other-${meta.key}">「その他」の内容を入力してください</label>
       <input id="other-${meta.key}" type="text" data-other-input="${meta.key}" value="${esc(otherValue)}" maxlength="80" autocomplete="off" placeholder="具体的なムレを入力">
     </div>` : '';
+    const title = isBusinessTheme() && meta.businessTitle ? meta.businessTitle : meta.title;
+    const talk = isBusinessTheme() ? (meta.businessTalk || meta.talk) : meta.talk;
 
     app.innerHTML = `${topbar(progressForPage(), `STEP ${String(meta.step).padStart(2,'0')} / 06`, `STEP ${String(meta.step).padStart(2,'0')}　${step.title}`)}
       <main class="panel" style="--accent:var(--orange)"><div class="content">
-        <h1 class="question-title">${esc(meta.title)}</h1>
+        <h1 class="question-title">${esc(themedOutput(title))}</h1>
         ${meta.note ? `<p class="question-note">${esc(meta.note)}</p>` : ''}
         ${statusTop}
         <div class="choice-grid${gridClass}">${optionHtml}</div>
         ${otherEntry}
         ${statusBottom}
-        ${dialogue(meta.who, meta.talk)}
+        ${dialogue(meta.who, talk)}
         ${returnToResult}
         <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next" ${valid ? '' : 'disabled'}>${nextLabel}</button></div>
       </div></main>`;
@@ -657,13 +769,14 @@
     const step = getStep(5);
     const current = state.answers.conflicts[index] || '';
     const guide = conflictTalks[index];
+    const guideText = isBusinessTheme() ? guide.businessText : guide.text;
     const returnToResult = state.reviewingFromResult ? '<button class="ghost review-return" data-action="return-result" type="button">結果画面へ戻る</button>' : '';
     app.innerHTML = `${topbar(progressForPage(), 'STEP 05 / 06', `STEP 05　${step.title}　${index + 1} / ${DATA.conflicts.length}`)}
       <main class="panel" style="--accent:var(--orange)"><div class="content">
         <h1 class="question-title">あなたなら、どうしたいですか？</h1>
         <div class="scenario"><span class="scenario-title">${esc(item.title)}</span>${esc(item.text)}</div>
         <div class="choice-grid two">${item.options.map((o,i) => `<button class="choice${current === o ? ' selected' : ''}" data-choice="${i}" aria-pressed="${current === o}">${esc(o)}</button>`).join('')}</div>
-        ${dialogue(guide.who, guide.text)}
+        ${dialogue(guide.who, guideText)}
         ${returnToResult}
         <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next" ${current ? '' : 'disabled'}>次へ</button></div>
       </div></main>`;
@@ -716,7 +829,7 @@
   }
 
   function renderDeclaration(colorResult) {
-    const text = buildDeclaration(colorResult);
+    const text = themedOutput(buildDeclaration(colorResult));
     const edited = Boolean(state.answers.customDeclaration);
     const editor = declarationEditing
       ? `<div class="declaration-editor">
@@ -762,10 +875,11 @@
         <div class="color-score-track" role="meter" aria-label="${esc(colors.MODE_NAMES[mode])}" aria-valuemin="${COLOR_GRAPH_MIN}" aria-valuemax="${COLOR_GRAPH_MAX}" aria-valuenow="${score.toFixed(4)}"><i style="width:${visualWidth.toFixed(4)}%"></i></div>
       </div>`;
     }).join('');
-    const comment = colors.buildComment(result, context);
+    const comment = colors.buildComment(result, { ...context, theme: state.uiTheme });
+    const title = themed('そなたのリーダーシップの彩り', 'あなたのリーダーシップの彩り');
     return `<section class="leadership-colors" aria-labelledby="leadership-colors-title">
       <p class="colors-kicker">RIESM<span class="tm-mark" aria-hidden="true">™</span> LEADERSHIP COLORS</p>
-      <h2 id="leadership-colors-title">そなたのリーダーシップの彩り</h2>
+      <h2 id="leadership-colors-title">${esc(title)}</h2>
       <p class="colors-intro">今回選んだ未来・価値・働きかけ・葛藤場面での判断・最初の一歩に、4つの彩りがどのように含まれているかを表しています。</p>
       <div class="color-score-list">${bars}</div>
       ${dialogue('refrem', comment)}
@@ -776,7 +890,8 @@
   function buildColorCopyBlock(result, context = {}) {
     if (!result) return '';
     const colors = window.LS_COLORS;
-    return `\n\n【そなたのリーダーシップの彩り】\n${colors.buildComment(result, context)}\n\nこの彩りは、今回のワークで選択された回答に含まれる「RIESM™の4モード」の要素から作成されています。\n\n【最後の問い】\n${FINAL_REFLECTION_QUESTION}`;
+    const heading = themed('そなたのリーダーシップの彩り', 'あなたのリーダーシップの彩り');
+    return `\n\n【${heading}】\n${colors.buildComment(result, { ...context, theme: state.uiTheme })}\n\nこの彩りは、今回のワークで選択された回答に含まれる「RIESM™の4モード」の要素から作成されています。\n\n【最後の問い】\n${finalReflectionQuestion()}`;
   }
 
   function buildCopyText() {
@@ -787,7 +902,7 @@
     const conflicts = DATA.conflicts.map((c,i) => `・${c.title}：${a.conflicts[i]}`).join('\n');
     const colorResult = calculateColorResult();
     const colorBlock = buildColorCopyBlock(colorResult, { firstGroup, finalGroup });
-    return `私のリーダーシップ\n\n${buildDeclaration(colorResult)}${colorBlock}\n\n【私が望む未来】\n${a.futurePrimary}\n\n【特に大切にしたい価値】\n${a.values2.join('、')}\n\n【最も行いたい働きかけ】\n${a.actionPrimary}\n\n【葛藤場面での選択】\n${conflicts}\n\n【私の最初の一歩】\n${a.firstStep}\n\n【ワークを通じた変化】\n${change}\n\nこれは能力や適性の評価ではなく、今の私の意思を見つめた記録です。`;
+    return themedOutput(`私のリーダーシップ\n\n${buildDeclaration(colorResult)}${colorBlock}\n\n【私が望む未来】\n${a.futurePrimary}\n\n【特に大切にしたい価値】\n${a.values2.join('、')}\n\n【最も行いたい働きかけ】\n${a.actionPrimary}\n\n【葛藤場面での選択】\n${conflicts}\n\n【私の最初の一歩】\n${a.firstStep}\n\n【ワークを通じた変化】\n${change}\n\nこれは能力や適性の評価ではなく、今の私の意思を見つめた記録です。`);
   }
 
   function renderResult() {
@@ -797,21 +912,33 @@
     const directGroup = resolvedAnswer('directGroup');
     const changed = firstGroup !== finalGroup;
     const colorResult = calculateColorResult();
-    const context = { firstGroup, finalGroup };
+    const context = { firstGroup, finalGroup, theme: state.uiTheme };
     const conflictTags = DATA.conflicts.map((c,i) => `<span class="tag">${esc(c.title)}：${esc(a.conflicts[i])}</span>`).join('');
+    const reflectionLead = themed(
+      '世の中には、そなたとは正反対のリーダーシップを発揮する者もおるのじゃ。\n\nさて、ここで問いじゃ。',
+      '職場には、あなたとは正反対のリーダーシップを発揮する人もいます。\n\nここで一つ、問いを立ててみましょう。'
+    );
+    const resultListIntro = themed(
+      'この下に書いてあるのは、あなたが選んだ選択肢たちです！\n時折ゆっくり見返したり、またこのアプリをやってみてくださいね✨',
+      '以下に、今回あなたが選んだ選択肢をまとめました。\n折に触れて見返したり、時間を置いてもう一度取り組んでみてください。'
+    );
+    const closing = themed(
+      'これは、あなたがどんなリーダーであるかを決めるものではありません。\n\nあなたが今、どのムレのタメに、どんなリーダーシップを発揮したいのかを、あなた自身が見つけるためのワークです。\n\nムレをより良い状態にしたいと考え、そのタメに働きかけること。そこから、あなたのリーダーシップは始まります。',
+      'これは、あなたがどんなリーダーであるかを決めるものではありません。\n\nあなたが今、どのムレのために、どのようなリーダーシップを発揮したいのかを、自分自身で見つけるためのワークです。\n\nムレをより良い状態にしたいと考え、そのために働きかけること。そこから、あなたのリーダーシップは始まります。'
+    );
     app.innerHTML = `${topbar(100, 'COMPLETE')}<main class="panel result">
       <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1>${renderDeclaration(colorResult)}${renderLeadershipColors(colorResult, context)}<div class="result-actions"><button class="primary" data-action="save-image">画像で保存</button><button class="secondary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div></section>
       <section class="result-body">
         <div class="result-reflection">
-          ${dialogue('refrem', '世の中には、そなたとは正反対のリーダーシップを発揮する者もおるのじゃ。\n\nさて、ここで問いじゃ。')}
+          ${dialogue('refrem', reflectionLead)}
           <section class="final-reflection-card" aria-labelledby="final-reflection-title">
             <span class="final-reflection-label">最後の問い</span>
-            <h2 id="final-reflection-title">${FINAL_REFLECTION_QUESTION}</h2>
-            <p>この問いには、選択肢を用意しておらぬ。</p>
-            <p>そなた自身で、ゆっくり考えてみておくれ。</p>
+            <h2 id="final-reflection-title">${esc(finalReflectionQuestion())}</h2>
+            <p>${esc(themed('この問いには、選択肢を用意しておらぬ。', 'この問いには、選択肢を用意していません。'))}</p>
+            <p>${esc(themed('そなた自身で、ゆっくり考えてみておくれ。', 'あなた自身の言葉で、ゆっくり考えてみてください。'))}</p>
           </section>
         </div>
-        ${dialogue('haruka', 'この下に書いてあるのは、あなたが選んだ選択肢たちです！\n時折ゆっくり見返したり、またこのアプリをやってみてくださいね✨')}
+        ${dialogue('haruka', resultListIntro)}
         <div class="result-card first-step"><h2>私の最初の一歩</h2><p>${esc(a.firstStep)}。</p></div>
         <div class="result-card"><h2>葛藤場面で選んだこと</h2><p style="margin-bottom:12px">一貫性や能力を評価するものではありません。場面ごとに、何を守ろうとしたかを振り返る材料です。</p><div class="tags">${conflictTags}</div></div>
         <div class="result-card"><h2>私が大切にしたい価値</h2><div class="tags">${a.values2.map(v => `<span class="tag">${esc(v)}</span>`).join('')}</div></div>
@@ -820,7 +947,7 @@
         <div class="result-card"><h2>大切にしたいムレ</h2><p>直接所属するムレ：${esc(directGroup)}<br>最初：${esc(firstGroup)}<br>最後：${esc(finalGroup)}</p></div>
         <div class="result-card"><h2>ワークを通じた変化</h2><p>${changed ? `最初は「${esc(firstGroup)}」、最後は「${esc(finalGroup)}」を選びました。選択の変化は、意思が深まった手がかりです。` : `最初も最後も「${esc(finalGroup)}」を選びました。選択を重ねた上で、今の意思を再確認しました。`}</p></div>
         <div class="restart-area" style="text-align:center;margin-top:12px"><button class="ghost" data-action="review">回答を見直す</button><button class="ghost" data-action="restart">最初からやり直す</button></div>
-        <p class="closing">これは、あなたがどんなリーダーであるかを決めるものではありません。<br><br>あなたが今、どのムレのタメに、どんなリーダーシップを発揮したいのかを、あなた自身が見つけるためのワークです。<br><br>ムレをより良い状態にしたいと考え、そのタメに働きかけること。そこから、あなたのリーダーシップは始まります。</p>
+        <p class="closing">${esc(closing).replace(/\n/g, '<br>')}</p>
       </section>
     </main>`;
   }
@@ -945,7 +1072,9 @@
 
   function restart() {
     if (!confirm('保存された回答を消して、最初から始めますか？')) return;
+    const uiTheme = state.uiTheme;
     state = defaultState();
+    state.uiTheme = uiTheme;
     try { localStorage.removeItem(STORE_KEY); } catch (error) { console.warn('保存済み回答を削除できませんでした:', error); }
     recordHistory('replace');
     render();
@@ -966,7 +1095,9 @@
 
   function beginFresh(withGuide) {
     if (Number(state.resumePage) > 0 && !confirm('保存された回答を消して、最初から始めますか？')) return;
+    const uiTheme = state.uiTheme;
     state = defaultState();
+    state.uiTheme = uiTheme;
     if (withGuide) state.lorePage = 0;
     else state.page = 1;
     saveState();
@@ -1069,6 +1200,7 @@
       return;
     }
     try {
+      const business = isBusinessTheme();
       await document.fonts?.ready;
       const colorLogic = window.LS_COLORS;
       const modeDescriptions = {
@@ -1083,7 +1215,7 @@
       const measureCanvas = document.createElement('canvas');
       const measure = measureCanvas.getContext('2d');
       measure.font = '700 34px "Noto Sans JP", sans-serif';
-      const declarationParagraphs = buildDeclaration(result).split(/\n{2,}/).map(paragraph => wrapCanvasMultiline(measure, paragraph, contentWidth));
+      const declarationParagraphs = themedOutput(buildDeclaration(result)).split(/\n{2,}/).map(paragraph => wrapCanvasMultiline(measure, paragraph, contentWidth));
       const declarationHeight = declarationParagraphs.reduce((sum, lines) => sum + lines.length * 57, 0) + (declarationParagraphs.length - 1) * 26;
       const disclaimer = 'この彩りは、今回のワークで選択された回答に含まれる「RIESM™の4モード」の要素から作成されています。';
       measure.font = '500 21px "Noto Sans JP", sans-serif';
@@ -1095,28 +1227,28 @@
       const context = canvas.getContext('2d');
 
       const background = context.createLinearGradient(0, 0, width, height);
-      background.addColorStop(0, '#071722');
-      background.addColorStop(.48, '#0c1821');
-      background.addColorStop(1, '#201109');
+      background.addColorStop(0, business ? '#f4f7fa' : '#071722');
+      background.addColorStop(.48, business ? '#ffffff' : '#0c1821');
+      background.addColorStop(1, business ? '#edf2f7' : '#201109');
       context.fillStyle = background;
       context.fillRect(0, 0, width, height);
-      context.strokeStyle = '#d1a64f';
+      context.strokeStyle = business ? '#244c76' : '#d1a64f';
       context.lineWidth = 3;
       roundedRectPath(context, 28, 28, width - 56, height - 56, 18);
       context.stroke();
 
       let y = 82;
-      context.fillStyle = '#f0cb78';
-      context.font = '700 22px "DotGothic16", "Noto Sans JP", sans-serif';
+      context.fillStyle = business ? '#315f8d' : '#f0cb78';
+      context.font = business ? '700 22px "Noto Sans JP", sans-serif' : '700 22px "DotGothic16", "Noto Sans JP", sans-serif';
       context.letterSpacing = '3px';
       context.fillText('RIESM™  INNER COMPASS', margin, y);
       y += 76;
-      context.fillStyle = '#fff9e7';
-      context.font = '700 66px "DotGothic16", "Noto Sans JP", sans-serif';
+      context.fillStyle = business ? '#17324d' : '#fff9e7';
+      context.font = business ? '700 66px "Noto Sans JP", sans-serif' : '700 66px "DotGothic16", "Noto Sans JP", sans-serif';
       context.letterSpacing = '0px';
       context.fillText('私のリーダーシップ', margin, y);
       y += 42;
-      context.strokeStyle = 'rgba(232,197,128,.55)';
+      context.strokeStyle = business ? 'rgba(36,76,118,.28)' : 'rgba(232,197,128,.55)';
       context.lineWidth = 2;
       context.beginPath();
       context.moveTo(margin, y);
@@ -1124,7 +1256,7 @@
       context.stroke();
       y += 58;
 
-      context.fillStyle = '#fffdf5';
+      context.fillStyle = business ? '#1f3347' : '#fffdf5';
       context.font = '700 34px "Noto Sans JP", sans-serif';
       declarationParagraphs.forEach((lines, paragraphIndex) => {
         lines.forEach(line => {
@@ -1135,35 +1267,35 @@
       });
 
       y += 40;
-      context.strokeStyle = 'rgba(232,197,128,.4)';
+      context.strokeStyle = business ? 'rgba(36,76,118,.22)' : 'rgba(232,197,128,.4)';
       context.beginPath();
       context.moveTo(margin, y);
       context.lineTo(width - margin, y);
       context.stroke();
       y += 58;
-      context.fillStyle = '#f0cb78';
-      context.font = '700 20px "DotGothic16", "Noto Sans JP", sans-serif';
+      context.fillStyle = business ? '#315f8d' : '#f0cb78';
+      context.font = business ? '700 20px "Noto Sans JP", sans-serif' : '700 20px "DotGothic16", "Noto Sans JP", sans-serif';
       context.fillText('RIESM™ LEADERSHIP COLORS', margin, y);
       y += 50;
-      context.fillStyle = '#fff9e7';
-      context.font = '700 40px "DotGothic16", "Noto Sans JP", sans-serif';
+      context.fillStyle = business ? '#17324d' : '#fff9e7';
+      context.font = business ? '700 40px "Noto Sans JP", sans-serif' : '700 40px "DotGothic16", "Noto Sans JP", sans-serif';
       context.fillText('私のリーダーシップの彩り', margin, y);
       y += 58;
 
       colorLogic.MODES.forEach(mode => {
         const modeColor = colorLogic.MODE_COLORS[mode];
         context.fillStyle = modeColor;
-        context.font = '700 28px "DotGothic16", "Noto Sans JP", sans-serif';
+        context.font = business ? '700 28px "Noto Sans JP", sans-serif' : '700 28px "DotGothic16", "Noto Sans JP", sans-serif';
         context.fillText(colorLogic.MODE_NAMES[mode], margin, y);
         const nameWidth = context.measureText(colorLogic.MODE_NAMES[mode]).width;
-        context.fillStyle = '#c8c0b6';
+        context.fillStyle = business ? '#556575' : '#c8c0b6';
         context.font = '500 22px "Noto Sans JP", sans-serif';
         context.fillText(modeDescriptions[mode], margin + nameWidth + 24, y);
         y += 22;
-        context.fillStyle = 'rgba(0,0,0,.62)';
+        context.fillStyle = business ? '#dfe6ed' : 'rgba(0,0,0,.62)';
         roundedRectPath(context, margin, y, contentWidth, 25, 13);
         context.fill();
-        context.strokeStyle = 'rgba(255,255,255,.27)';
+        context.strokeStyle = business ? 'rgba(36,76,118,.22)' : 'rgba(255,255,255,.27)';
         context.lineWidth = 2;
         context.stroke();
         context.fillStyle = modeColor;
@@ -1173,23 +1305,23 @@
       });
 
       y += 4;
-      context.fillStyle = 'rgba(0,0,0,.35)';
+      context.fillStyle = business ? '#ffffff' : 'rgba(0,0,0,.35)';
       roundedRectPath(context, margin, y, contentWidth, disclaimerLines.length * 36 + 48, 10);
       context.fill();
-      context.strokeStyle = 'rgba(209,166,79,.45)';
+      context.strokeStyle = business ? 'rgba(36,76,118,.25)' : 'rgba(209,166,79,.45)';
       context.stroke();
       y += 38;
-      context.fillStyle = '#cfc7bc';
+      context.fillStyle = business ? '#526272' : '#cfc7bc';
       context.font = '500 21px "Noto Sans JP", sans-serif';
       disclaimerLines.forEach(line => {
         context.fillText(line, margin + 24, y);
         y += 36;
       });
       y += 52;
-      context.fillStyle = '#d7c397';
-      context.font = '700 22px "DotGothic16", "Noto Sans JP", sans-serif';
+      context.fillStyle = business ? '#315f8d' : '#d7c397';
+      context.font = business ? '700 22px "Noto Sans JP", sans-serif' : '700 22px "DotGothic16", "Noto Sans JP", sans-serif';
       context.textAlign = 'center';
-      context.fillText('『内なる羅針盤』の魔法　～リーダーシップの彩りを探ろう～', width / 2, y);
+      context.fillText(business ? '内なる羅針盤　— リーダーシップの彩りを探るワーク —' : '『内なる羅針盤』の魔法　～リーダーシップの彩りを探ろう～', width / 2, y);
       context.textAlign = 'left';
 
       const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('PNG creation failed')), 'image/png'));
@@ -1211,7 +1343,7 @@
   }
 
   async function copyReflectionQuestions() {
-    const text = `私のリーダーシップ 振り返りシート\n\nQ1. ワークを始めたときと比べて、自分のリーダーシップに対する考え方は変わりましたか？\n\nQ2. 自分とは異なるリーダーシップを持つ人に対して、どのように関わりたいですか？\n\nQ3. 明日から、ムレのタメにどんな小さな一歩を踏み出したいですか？`;
+    const text = themedOutput(`私のリーダーシップ 振り返りシート\n\nQ1. ワークを始めたときと比べて、自分のリーダーシップに対する考え方は変わりましたか？\n\nQ2. 自分とは異なるリーダーシップを持つ人に対して、どのように関わりたいですか？\n\nQ3. 明日から、ムレのタメにどんな小さな一歩を踏み出したいですか？`);
     try {
       await navigator.clipboard.writeText(text);
       showToast('振り返りの問いをコピーしました');
@@ -1245,6 +1377,11 @@
     if (!button || button.disabled) return;
     const action = button.dataset.action;
     if (action === 'start') beginFresh(true);
+    else if (action === 'toggle-theme') {
+      state.uiTheme = isBusinessTheme() ? 'story' : 'business';
+      saveState();
+      render({ preserveScroll: true });
+    }
     else if (action === 'skip-guide') beginFresh(false);
     else if (action === 'workshop-open') { state.workshopOpen = true; state.theoryOpen = false; saveState(); recordHistory('push'); render(); }
     else if (action === 'workshop-close') { state.workshopOpen = false; state.page = 0; saveState(); recordHistory('push'); render(); }
@@ -1301,6 +1438,7 @@
   });
 
   setupExternalBrowserPrompt();
+  if (hasRequestedTheme) saveState();
   recordHistory('replace');
   render();
 })();
