@@ -138,6 +138,19 @@ const linkData = [
         applicationReason: "職場のチーム内でRIESMを実施し、その結果より働きやすい職場/環境になれればよいと思い登録しました。"
     },
     {
+        name: "ミッチー",
+        certification: "🌈RIESM™アンバサダー / AMB-9008",
+        location: "福岡県",
+        organization: "ドコモCS",
+        workshopCount: 0,
+        avatar: { text: "ミ", color: "trust" },
+        title: "🌈RIESM™アンバサダー",
+        tags: ["riesm"],
+        desc: "それぞれの特性を理解し行動につなぐ",
+        ambassadorDesc: "それぞれの特性を理解し行動につなぐ",
+        applicationReason: "社内交流会に活用したい"
+    },
+    {
         name: "れい",
         certification: "🌈RIESM™アンバサダー / AMB-9002",
         location: "オンライン中心",
@@ -356,7 +369,7 @@ const riesmCertificationTypes = {
 // 共通データの公開口です。
 // 各ページはここから必要な項目だけを選び、ページごとの表現で描画します。
 const linkDataMeta = {
-    version: "2026-08-01",
+    version: "2026-12-02",
     communities: {
         tabelab: { label: "たべラボ", href: "https://note.com/ninin2025/membership" },
         riesm: { label: "🌈RIESM™", href: "https://ninin-cc.github.io/guide.html" },
