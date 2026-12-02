@@ -319,7 +319,7 @@
       .replace(/正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？/g, BUSINESS_FINAL_REFLECTION_QUESTION);
   }
   function finalReflectionQuestion() { return themed(FINAL_REFLECTION_QUESTION, BUSINESS_FINAL_REFLECTION_QUESTION); }
-  function themeToggleLabel() { return isBusinessTheme() ? '物語表示（RIESM亭）に切替' : 'ビジネス表示に切替'; }
+  function themeToggleLabel() { return isBusinessTheme() ? '物語表示に切替' : 'ビジネス表示に切替'; }
   function themeToggleButton(compact = false) {
     return `<button class="theme-toggle${compact ? ' theme-toggle-compact' : ''}" data-action="toggle-theme" type="button" aria-label="${esc(themeToggleLabel())}">${esc(themeToggleLabel())}</button>`;
   }
@@ -330,8 +330,9 @@
     return detail ? `その他（${detail}）` : 'その他';
   }
 
-  function topbar(progress = 0, label = '', sectionLabel = '内なる羅針盤') {
+  function topbar(progress = 0, label = '', sectionLabel = '内なる羅針盤', selectionStatus = '') {
     return `<div class="progress-dock">
+      ${selectionStatus}
       <header class="topbar">
         <button class="top-reset" data-action="go-top" type="button">最初からやり直す</button>
         <div class="brand">${esc(sectionLabel)}</div>
@@ -589,22 +590,26 @@
     return isBusinessTheme() ? businessWelcomeDetails(activeIndex) : storyWelcomeDetails(activeIndex);
   }
 
-  function renderWelcome() {
-    const hasProgress = Number(state.resumePage) > 0;
+  function welcomeHero() {
     const eyebrow = themed('- RIESM亭での語らい -', '- 自己理解・リーダーシップ探究ワーク -');
     const mainTitle = themed('『内なる羅針盤』の魔法', '内なる羅針盤');
     const subTitle = themed('～リーダーシップの彩りを探ろう～', '～リーダーシップの彩りを探るワーク～');
-    const openingGuide = themed('今日観てみるのは、おぬしの『リーダーシップ』の彩りじゃ。', '今日見つめてみるのは、あなたの『リーダーシップ』の彩りです。');
-    const followupGuide = themed('さて…\nおぬしは、どの『ムレ』を、『どうしたい』のかのぅ？', 'あなたは今、どの『ムレ』を、『どうしたい』と考えていますか？');
-    app.innerHTML = `<main class="panel"><div class="content welcome">
-      <div class="welcome-hero">
+    return `<div class="welcome-hero">
         <div class="welcome-hero-copy">
           ${colorMarks()}
           <p class="eyebrow">${esc(eyebrow)}</p>
           <h1 class="hero-title"><span class="magic-title">${esc(mainTitle)}</span><span class="work-title">${esc(subTitle)}</span></h1>
         </div>
-      </div>
-      <div class="theme-switch-bar"><span>${isBusinessTheme() ? 'ビジネスモード' : '物語モード（RIESM亭）'}</span>${themeToggleButton()}</div>
+      </div>`;
+  }
+
+  function renderWelcome() {
+    const hasProgress = Number(state.resumePage) > 0;
+    const openingGuide = themed('今日観てみるのは、おぬしの『リーダーシップ』の彩りじゃ。', '今日見つめてみるのは、あなたの『リーダーシップ』の彩りです。');
+    const followupGuide = themed('さて…\nおぬしは、どの『ムレ』を、『どうしたい』のかのぅ？', 'あなたは今、どの『ムレ』を、『どうしたい』と考えていますか？');
+    app.innerHTML = `<main class="panel"><div class="content welcome">
+      ${welcomeHero()}
+      <div class="theme-switch-bar"><span>${isBusinessTheme() ? 'ビジネスモード' : '物語モード'}</span>${themeToggleButton()}</div>
 
       <section class="quick-guide" aria-label="最初に知っておきたいこと">
         ${dialogue('refrem', openingGuide)}
@@ -675,8 +680,11 @@
 
   function renderIntro() {
     app.innerHTML = `${topbar(2, 'PROLOGUE')}<main class="panel"><div class="content">
+      ${welcomeHero()}
+      <div class="intro-dialogues">
       ${dialogue('refrem', themed('誰しも、心の中に羅針盤を持っておるのじゃ。\n\n今日は、その羅針盤を一緒にのぞいてみようかのぅ。', '誰しも、心の中に羅針盤を持っています。\n\n今日は、その羅針盤を一緒に見つめてみましょう。'))}
       ${dialogue('haruka', themed('できるかどうかより、まず「どうしたいか」を選んでみましょう♪', '今の自分にできるかどうかよりも、まず「どうしたいか」を基準に選んでみてください。'))}
+      </div>
       <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next">はじめる</button></div>
     </div></main>`;
   }
@@ -684,7 +692,7 @@
   const screens = [
     { key: 'directGroup', step: 1, type: 'single', title: 'あなたが今、直接所属している最小単位のムレは何ですか？', note: 'プライベートではなく、ビジネスにおいて考えてください。', options: () => DATA.directGroups, who: 'haruka', talk: '今、直接所属している一番小さなムレを選んでくださいね。', businessTalk: '今、直接所属している一番小さなムレを選んでください。' },
     { key: 'groupFirst', step: 1, type: 'single', title: 'あなたが今、一番大切にしたいムレは何ですか？', note: '', options: () => DATA.groups, who: 'refrem', talk: 'ムレの大きさに優劣はないぞい。おぬしの心が今、どこへ向いておるか……直感で選んでみるのじゃ。', businessTalk: 'ムレの大きさに優劣はありません。今のあなたの関心がどこに向いているか、直感で選んでみてください。' },
-    { key: 'futures6', step: 2, type: 'multi', min: 6, max: 6, exact: true, title: 'そのムレを、どんなムレにしたいですか？', note: '気になるものを、必ず6つ選んでください。', options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を6つ選ぶのじゃ。', businessTalk: '実現できるかどうかはいったん脇に置き、あなたが望む未来を6つ選んでください。' },
+    { key: 'futures6', step: 2, type: 'multi', min: 6, max: 6, exact: true, title: 'そのムレを、どんなムレにしたいですか？', note: '必ず6つ選んでください。', noteEmphasis: true, options: () => DATA.futures, who: 'refrem', talk: '実現できるかどうかは、まだ考えずともよい。まずは、おぬし自身が望む未来を6つ選ぶのじゃ。', businessTalk: '実現できるかどうかはいったん脇に置き、あなたが望む未来を6つ選んでください。' },
     { key: 'futures', step: 2, type: 'multi', min: 3, max: 3, exact: true, title: 'その中から、特に望んでいる未来を3つ選んでください。', note: '先ほど選んだ6つの中から、今のあなたが特に望む未来を3つ選びます。', options: () => DATA.futures.filter(option => state.answers.futures6.includes(option)), who: 'haruka', talk: 'その中から、特に望んでいる3つを選んでくださいね。', businessTalk: '先ほど選んだ中から、特に実現したい未来を3つ選んでください。' },
     { key: 'futurePrimary', step: 2, type: 'single', title: 'その中で、最も望んでいる未来はどれですか？', note: '今のあなたに最も近いものを、一つ選びます。', options: () => DATA.futures.filter(option => state.answers.futures.includes(option)), who: 'haruka', talk: 'その中から、一番望んでいる未来を選んでくださいね。', businessTalk: 'その中から、今のあなたが最も実現したい未来を一つ選んでください。' },
     { key: 'values6', step: 3, type: 'multi', min: 6, max: 6, exact: true, title: 'ムレの何を、より良いものにしたいですか？', note: '気になるものを、必ず6つ選んでください。選ばないものも大切でないわけではありません。', options: () => DATA.values, who: 'haruka', talk: 'まずは6つ選んでくださいね。', businessTalk: '今のあなたが大切にしたいものを、まず6つ選んでください。' },
@@ -713,6 +721,15 @@
   }
 
   function getStep(stepNo) { return DATA.steps[stepNo - 1]; }
+
+  function selectionStatusMarkup(count, meta) {
+    const total = meta.max;
+    const diamonds = Array.from({ length: total }, (_, index) =>
+      `<span class="selection-diamond${index < count ? ' is-selected' : ''}">${index < count ? '◆' : '◇'}</span>`
+    ).join('');
+    const label = `${count} 選択中 ／ ${meta.exact ? `${meta.max}つ選択` : `${meta.min}〜${meta.max}つ`}`;
+    return `<span class="selection-diamonds" aria-hidden="true">${diamonds}</span><span class="sr-only">${esc(label)}</span>`;
+  }
   function progressForPage() { return Math.round(((state.page - 1) / 19) * 100); }
 
   function renderQuestion(meta) {
@@ -737,10 +754,15 @@
         ? `<span class="future-keyword">${esc(keyword)}</span><span class="future-description">${esc(option)}</span>`
         : esc(option);
       return `<button class="${choiceClass}${futureQuestion ? ' future-choice' : ''}${selected ? ' selected' : ''}" data-choice="${index}" aria-pressed="${selected}">${content}</button>`;
+    });
+    const statusText = isMulti ? selectionStatusMarkup(count, meta) : '';
+    const selectionStatus = isMulti ? `<div class="selection-status" role="status">${statusText}</div>` : '';
+    const choiceMarkup = optionHtml.map((option, index) => {
+      if (options.length < 15 || index === 0 || index % 2 !== 0) return option;
+      const columns = [1, 2, 3].filter(count => index % (count * 2) === 0);
+      const classes = columns.map(count => `choice-divider-${count}`).join(' ');
+      return `<div class="choice-divider ${classes}" aria-hidden="true"></div>${option}`;
     }).join('');
-    const statusText = isMulti ? `${count} 選択中 ／ ${meta.exact ? `${meta.max}つ選択` : `${meta.min}〜${meta.max}つ`}` : '';
-    const statusTop = isMulti ? `<div class="selection-status selection-status-top">${statusText}</div>` : '';
-    const statusBottom = isMulti ? `<div class="selection-status">${statusText}</div>` : '';
     const nextLabel = meta.key === 'firstStep' ? '結果を見る' : '次へ';
     const returnToResult = state.reviewingFromResult ? '<button class="ghost review-return" data-action="return-result" type="button">結果画面へ戻る</button>' : '';
     const otherEntry = hasOther ? `<div class="other-entry" data-other-entry ${otherSelected ? '' : 'hidden'}>
@@ -750,14 +772,12 @@
     const title = isBusinessTheme() && meta.businessTitle ? meta.businessTitle : meta.title;
     const talk = isBusinessTheme() ? (meta.businessTalk || meta.talk) : meta.talk;
 
-    app.innerHTML = `${topbar(progressForPage(), `STEP ${String(meta.step).padStart(2,'0')} / 06`, `STEP ${String(meta.step).padStart(2,'0')}　${step.title}`)}
+    app.innerHTML = `${topbar(progressForPage(), `STEP ${String(meta.step).padStart(2,'0')} / 06`, `STEP ${String(meta.step).padStart(2,'0')}　${step.title}`, selectionStatus)}
       <main class="panel" style="--accent:var(--orange)"><div class="content">
         <h1 class="question-title">${esc(themedOutput(title))}</h1>
-        ${meta.note ? `<p class="question-note">${esc(meta.note)}</p>` : ''}
-        ${statusTop}
-        <div class="choice-grid${gridClass}">${optionHtml}</div>
+        ${meta.note ? `<p class="question-note${meta.noteEmphasis ? ' question-note-prominent' : ''}">${esc(meta.note)}</p>` : ''}
+        <div class="choice-grid${gridClass}">${choiceMarkup}</div>
         ${otherEntry}
-        ${statusBottom}
         ${dialogue(meta.who, talk)}
         ${returnToResult}
         <div class="nav-row"><button class="ghost" data-action="back">戻る</button><button class="primary" data-action="next" ${valid ? '' : 'disabled'}>${nextLabel}</button></div>
@@ -1030,8 +1050,7 @@
 
     const statuses = app.querySelectorAll('.selection-status');
     if (statuses.length && meta?.type === 'multi') {
-      const rule = meta.exact ? `${meta.max}つ選択` : `${meta.min}〜${meta.max}つ`;
-      statuses.forEach(status => { status.textContent = `${selectedValues.length} 選択中 ／ ${rule}`; });
+      statuses.forEach(status => { status.innerHTML = selectionStatusMarkup(selectedValues.length, meta); });
     }
   }
 
@@ -1047,7 +1066,7 @@
         const exists = list.includes(option);
         if (exists) state.answers[meta.key] = list.filter(v => v !== option);
         else if (list.length < meta.max) state.answers[meta.key] = [...list, option];
-        else return showToast(`${meta.max}つまで選べます`);
+        else return showToast(`選べるのは${meta.max}つまでです。`);
       } else state.answers[meta.key] = option;
       clearDependent(meta.key);
     }
