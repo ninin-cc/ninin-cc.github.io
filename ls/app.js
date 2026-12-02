@@ -315,6 +315,7 @@
     const output = themedOutput(value);
     if (!isBusinessTheme()) return output;
     return output
+      .replace(/『内なる羅針盤』の魔法/g, '内なる羅針盤')
       .replace(/リフレムからの問い/g, '最後の問い')
       .replace(/正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？/g, BUSINESS_FINAL_REFLECTION_QUESTION);
   }
@@ -334,7 +335,7 @@
     return `<div class="progress-dock">
       ${selectionStatus}
       <header class="topbar">
-        <button class="top-reset" data-action="go-top" type="button">最初からやり直す</button>
+        <button class="top-reset" data-action="go-top" type="button">TOPへ戻る</button>
         <div class="brand">${esc(sectionLabel)}</div>
         ${themeToggleButton(true)}
         <div class="step-count">${esc(label)}</div>
@@ -346,6 +347,7 @@
   }
 
   function syncPageShell() {
+    document.title = themed('『内なる羅針盤』の魔法｜リーダーシップの彩りを探ろう', '内なる羅針盤｜リーダーシップの彩りを探るワーク');
     const hasReferencePage = state.theoryOpen || state.workshopOpen;
     const isTop = !hasReferencePage && state.lorePage === null && state.page === 0;
     const isResult = !hasReferencePage && state.lorePage === null && state.page === 20;
@@ -591,7 +593,7 @@
   }
 
   function welcomeHero() {
-    const eyebrow = themed('- RIESM亭での語らい -', 'ＲＩＥＳＭ™ワークショップシリーズ');
+    const eyebrow = themed('- RIESM亭での語らい -', 'RIESM™ ワークショップシリーズ');
     const mainTitle = themed('『内なる羅針盤』の魔法', '内なる羅針盤');
     const subTitle = themed('～リーダーシップの彩りを探ろう～', '～リーダーシップの彩りを探るワーク～');
     return `<div class="welcome-hero">
@@ -648,7 +650,7 @@
   function renderTheory() {
     app.innerHTML = `<main class="panel theory-page"><div class="content">
       <div class="theory-nav theory-nav-top"><button class="ghost" data-action="theory-close">TOPへ戻る</button></div>
-      <article class="theory-article">${themedOutput(window.LS_THEORY_HTML || '')}</article>
+      <article class="theory-article">${themedReferenceOutput(window.LS_THEORY_HTML || '')}</article>
       <div class="theory-nav"><button class="primary" data-action="theory-close">TOPへ戻る</button></div>
     </div></main>`;
   }
@@ -887,7 +889,8 @@
       N: '関係を育み、協力する',
       A: '状況を洞察し、場を整備する'
     };
-    const bars = colors.MODES.map(mode => {
+    const orderedModes = [...colors.MODES].sort((a, b) => result.scores[b] - result.scores[a]);
+    const bars = orderedModes.map(mode => {
       const score = result.scores[mode];
       const visualWidth = colorGraphWidth(score);
       return `<div class="color-score-row color-${mode.toLowerCase()}">
@@ -935,7 +938,7 @@
     const context = { firstGroup, finalGroup, theme: state.uiTheme };
     const conflictTags = DATA.conflicts.map((c,i) => `<span class="tag">${esc(c.title)}：${esc(a.conflicts[i])}</span>`).join('');
     const reflectionLead = themed(
-      '世の中には、そなたとは正反対のリーダーシップを発揮する者もおるのじゃ。\n\nさて、ここで問いじゃ。',
+      'ところで…\n世の中には、そなたとは正反対のリーダーシップを発揮する者もおるのじゃ。\nさて、ここで最後の問いじゃ。',
       '職場には、あなたとは正反対のリーダーシップを発揮する人もいます。\n\nここで一つ、問いを立ててみましょう。'
     );
     const resultListIntro = themed(
@@ -947,7 +950,7 @@
       'これは、あなたがどんなリーダーであるかを決めるものではありません。\n\nあなたが今、どのムレのために、どのようなリーダーシップを発揮したいのかを、自分自身で見つけるためのワークです。\n\nムレをより良い状態にしたいと考え、そのために働きかけること。そこから、あなたのリーダーシップは始まります。'
     );
     app.innerHTML = `${topbar(100, 'COMPLETE')}<main class="panel result">
-      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1>${renderDeclaration(colorResult)}${renderLeadershipColors(colorResult, context)}<div class="result-actions"><button class="primary" data-action="save-image">画像で保存</button><button class="secondary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存 / 印刷</button></div></section>
+      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1>${renderDeclaration(colorResult)}${renderLeadershipColors(colorResult, context)}<div class="result-actions"><button class="primary" data-action="save-image">画像で保存</button><button class="secondary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存</button></div></section>
       <section class="result-body">
         <div class="result-reflection">
           ${dialogue('refrem', reflectionLead)}
@@ -968,6 +971,10 @@
         <div class="result-card"><h2>ワークを通じた変化</h2><p>${changed ? `最初は「${esc(firstGroup)}」、最後は「${esc(finalGroup)}」を選びました。選択の変化は、意思が深まった手がかりです。` : `最初も最後も「${esc(finalGroup)}」を選びました。選択を重ねた上で、今の意思を再確認しました。`}</p></div>
         <div class="restart-area" style="text-align:center;margin-top:12px"><button class="ghost" data-action="review">回答を見直す</button><button class="ghost" data-action="restart">最初からやり直す</button></div>
         <p class="closing">${esc(closing).replace(/\n/g, '<br>')}</p>
+        <footer class="result-pdf-credit">
+          © 2026 ninin consulting &amp; counseling LLC.
+          <a href="https://ninin-cc.github.io/">https://ninin-cc.github.io/</a>
+        </footer>
       </section>
     </main>`;
   }
@@ -1095,6 +1102,7 @@
     state = defaultState();
     state.uiTheme = uiTheme;
     try { localStorage.removeItem(STORE_KEY); } catch (error) { console.warn('保存済み回答を削除できませんでした:', error); }
+    if (uiTheme === 'business') saveState();
     recordHistory('replace');
     render();
   }
@@ -1443,7 +1451,15 @@
     else if (action === 'save-image') saveResultImage();
     else if (action === 'copy') copyResult();
     else if (action === 'copy-reflection') copyReflectionQuestions();
-    else if (action === 'print') window.print();
+    else if (action === 'print') {
+      const now = new Date();
+      const timestamp = [now.getFullYear() % 100, now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes()]
+        .map(value => String(value).padStart(2, '0')).join('');
+      const originalTitle = document.title;
+      document.title = `RIESM_内なる羅針盤_${timestamp}`;
+      window.addEventListener('afterprint', () => { document.title = originalTitle; }, { once: true });
+      window.print();
+    }
   });
 
   window.addEventListener('popstate', event => {
