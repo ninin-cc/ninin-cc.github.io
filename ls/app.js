@@ -591,7 +591,7 @@
   }
 
   function welcomeHero() {
-    const eyebrow = themed('- RIESM亭での語らい -', '- 自己理解・リーダーシップ探究ワーク -');
+    const eyebrow = themed('- RIESM亭での語らい -', 'ＲＩＥＳＭ™ワークショップシリーズ');
     const mainTitle = themed('『内なる羅針盤』の魔法', '内なる羅針盤');
     const subTitle = themed('～リーダーシップの彩りを探ろう～', '～リーダーシップの彩りを探るワーク～');
     return `<div class="welcome-hero">
@@ -609,7 +609,7 @@
     const followupGuide = themed('さて…\nおぬしは、どの『ムレ』を、『どうしたい』のかのぅ？', 'あなたは今、どの『ムレ』を、『どうしたい』と考えていますか？');
     app.innerHTML = `<main class="panel"><div class="content welcome">
       ${welcomeHero()}
-      <div class="theme-switch-bar"><span>${isBusinessTheme() ? 'ビジネスモード' : '物語モード'}</span>${themeToggleButton()}</div>
+      <div class="theme-switch-bar">${themeToggleButton()}</div>
 
       <section class="quick-guide" aria-label="最初に知っておきたいこと">
         ${dialogue('refrem', openingGuide)}
