@@ -129,7 +129,7 @@ const linkData = [
         certification: "🌈RIESM™アンバサダー / AMB-9006",
         location: "埼玉県",
         organization: "ドコモCS",
-        workshopCount: 0,
+        workshopCount: 1,
         avatar: { text: "の", color: "trust" },
         title: "🌈RIESM™アンバサダー",
         tags: ["riesm"],
