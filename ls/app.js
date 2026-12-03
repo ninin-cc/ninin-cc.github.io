@@ -320,7 +320,7 @@
       .replace(/正反対のリーダーシップを発揮している者と、同じ職場で働くことになったら、そなたはどのような行動をするかのぅ？/g, BUSINESS_FINAL_REFLECTION_QUESTION);
   }
   function finalReflectionQuestion() { return themed(FINAL_REFLECTION_QUESTION, BUSINESS_FINAL_REFLECTION_QUESTION); }
-  function themeToggleLabel() { return isBusinessTheme() ? '物語表示に切替' : 'ビジネス表示に切替'; }
+  function themeToggleLabel() { return isBusinessTheme() ? '物語表示に切替' : '通常表示に切替'; }
   function themeToggleButton(compact = false) {
     return `<button class="theme-toggle${compact ? ' theme-toggle-compact' : ''}" data-action="toggle-theme" type="button" aria-label="${esc(themeToggleLabel())}">${esc(themeToggleLabel())}</button>`;
   }
@@ -359,6 +359,11 @@
 
   function isInAppBrowser() {
     return /Line\/?|Instagram|FBAN|FBAV|Twitter|X\/|MicroMessenger|TikTok|BytedanceWebview|GSA|Snapchat|Pinterest/i.test(navigator.userAgent || '');
+  }
+
+  function isImagePreviewDevice() {
+    return isInAppBrowser() || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   }
 
   function externalBrowserUrl(browser) {
@@ -950,7 +955,7 @@
       'これは、あなたがどんなリーダーであるかを決めるものではありません。\n\nあなたが今、どのムレのために、どのようなリーダーシップを発揮したいのかを、自分自身で見つけるためのワークです。\n\nムレをより良い状態にしたいと考え、そのために働きかけること。そこから、あなたのリーダーシップは始まります。'
     );
     app.innerHTML = `${topbar(100, 'COMPLETE')}<main class="panel result">
-      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1>${renderDeclaration(colorResult)}${renderLeadershipColors(colorResult, context)}<div class="result-actions"><button class="primary" data-action="save-image">画像で保存</button><button class="secondary" data-action="copy">結果をコピー</button><button class="secondary" data-action="print">PDF保存</button></div></section>
+      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1>${renderDeclaration(colorResult)}${renderLeadershipColors(colorResult, context)}<div class="result-actions"><button class="primary" data-action="save-image">画像で保存</button><button class="secondary" data-action="copy">結果をコピー</button><button class="secondary result-print" data-action="print">PDF保存</button></div><p class="result-mobile-hint">画像を開いて保存できます。スクリーンショットにも使えます。</p></section>
       <section class="result-body">
         <div class="result-reflection">
           ${dialogue('refrem', reflectionLead)}
@@ -981,18 +986,20 @@
 
   function render({ preserveScroll = false } = {}) {
     if (state.page !== 20) declarationEditing = false;
-    if (!preserveScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
     syncPageShell();
-    if (state.workshopOpen) return renderWorkshop();
-    if (state.theoryOpen) return renderTheory();
-    if (state.lorePage !== null) return renderLore();
-    if (state.page === 0) return renderWelcome();
-    if (state.page === 1) return renderIntro();
-    if (state.page === 20) return renderResult();
-    const meta = pageMeta();
-    if (meta?.type === 'conflict') return renderConflict(meta.index);
-    if (meta) return renderQuestion(meta);
-    state.page = 0; saveState(); renderWelcome();
+    if (state.workshopOpen) renderWorkshop();
+    else if (state.theoryOpen) renderTheory();
+    else if (state.lorePage !== null) renderLore();
+    else if (state.page === 0) renderWelcome();
+    else if (state.page === 1) renderIntro();
+    else if (state.page === 20) renderResult();
+    else {
+      const meta = pageMeta();
+      if (meta?.type === 'conflict') renderConflict(meta.index);
+      else if (meta) renderQuestion(meta);
+      else { state.page = 0; saveState(); renderWelcome(); }
+    }
+    if (!preserveScroll) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }
 
   function clearDependent(key) {
@@ -1220,6 +1227,23 @@
     context.closePath();
   }
 
+  function showResultImagePreview(url, filename) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'result-image-preview';
+    dialog.setAttribute('aria-label', '結果画像');
+    dialog.innerHTML = '<div class="image-preview-controls"><form method="dialog"><button class="ghost" autofocus>閉じる</button></form><a class="image-preview-save">画像をダウンロード</a></div><p>保存できない場合は画像を長押しするか、スクリーンショットを撮ってください。</p><img alt="私のリーダーシップの宣言文と彩りのグラフ">';
+    const download = dialog.querySelector('a');
+    download.href = url;
+    download.download = filename;
+    dialog.querySelector('img').src = url;
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+    }, { once: true });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  }
+
   async function saveResultImage() {
     const result = calculateColorResult();
     if (!result) {
@@ -1358,6 +1382,10 @@
       const stamp = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('');
       link.href = url;
       link.download = `内なる羅針盤-私のリーダーシップ-${stamp}.png`;
+      if (isImagePreviewDevice() || window.matchMedia('(max-width: 700px)').matches) {
+        showResultImagePreview(url, link.download);
+        return;
+      }
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -1472,6 +1500,8 @@
     restoringHistory = false;
   });
 
+  document.body.classList.toggle('image-preview-device', isImagePreviewDevice());
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   setupExternalBrowserPrompt();
   if (hasRequestedTheme) saveState();
   recordHistory('replace');
