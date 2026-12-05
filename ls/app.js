@@ -885,6 +885,10 @@
     }
   }
 
+  function modesByScore(result) {
+    return [...window.LS_COLORS.MODES].sort((a, b) => result.scores[b] - result.scores[a]);
+  }
+
   function renderLeadershipColors(result, context = {}) {
     if (!result) return '';
     const colors = window.LS_COLORS;
@@ -894,8 +898,7 @@
       N: '関係を育み、協力する',
       A: '状況を洞察し、場を整備する'
     };
-    const orderedModes = [...colors.MODES].sort((a, b) => result.scores[b] - result.scores[a]);
-    const bars = orderedModes.map(mode => {
+    const bars = modesByScore(result).map(mode => {
       const score = result.scores[mode];
       const visualWidth = colorGraphWidth(score);
       return `<div class="color-score-row color-${mode.toLowerCase()}">
@@ -1333,7 +1336,7 @@
       context.fillText('私のリーダーシップの彩り', margin, y);
       y += 58;
 
-      colorLogic.MODES.forEach(mode => {
+      modesByScore(result).forEach(mode => {
         const modeColor = colorLogic.MODE_COLORS[mode];
         context.fillStyle = modeColor;
         context.font = business ? '700 28px "Noto Sans JP", sans-serif' : '700 28px "DotGothic16", "Noto Sans JP", sans-serif';
