@@ -75,6 +75,7 @@ const linkData = [
     {
         name: "ぎっしー｜春日部キャリア部 部長",
         certification: "🌈RIESM™アンバサダー / AMB-0007",
+        registrationDate: "2026-08",
         location: "埼玉県",
         workshopCount: 0,
         avatar: { src: "./img/link/gissy.webp" },
@@ -97,6 +98,7 @@ const linkData = [
     {
         name: "ころころまころん＠心理福祉",
         certification: "🌈RIESM™アンバサダー / AMB-0004",
+        registrationDate: "2026-07-06",
         location: "東京都",
         workshopCount: 0,
         avatar: { src: "./img/link/maron.webp" },
@@ -111,6 +113,7 @@ const linkData = [
     {
         name: "だーやま｜書いて、語るひと",
         certification: "🌈RIESM™アンバサダー / AMB-0005",
+        registrationDate: "2026-07-09",
         location: "オンライン中心",
         organization: "オフィスカタライバ",
         workshopCount: 0,
@@ -128,10 +131,11 @@ const linkData = [
     {
         name: "のりひろ",
         certification: "🌈RIESM™アンバサダー / AMB-9006",
+        registrationDate: "2026-08-14",
         location: "埼玉県",
         organization: "ドコモCS",
         workshopCount: 1,
-        avatar: { text: "の", color: "trust" },
+        avatar: { character: "keeper" },
         title: "🌈RIESM™アンバサダー",
         tags: ["riesm"],
         desc: "自分の特性を知ることは、働きやすさの第一歩だと思っています。RIESMを通じて、自分らしく力を発揮できる人とチームを増やしていきたいです。",
@@ -141,10 +145,11 @@ const linkData = [
     {
         name: "ミッチー",
         certification: "🌈RIESM™アンバサダー / AMB-9008",
+        registrationDate: "2026-11-19",
         location: "福岡県",
         organization: "ドコモCS",
         workshopCount: 0,
-        avatar: { text: "ミ", color: "trust" },
+        avatar: { character: "nurturer" },
         title: "🌈RIESM™アンバサダー",
         tags: ["riesm"],
         desc: "それぞれの特性を理解し行動につなぐ",
@@ -154,10 +159,11 @@ const linkData = [
     {
         name: "なかやん",
         certification: "🌈RIESM™アンバサダー / AMB-9009",
+        registrationDate: "2026-12-04",
         location: "愛知県",
         organization: "NTTドコモ",
         workshopCount: 0,
-        avatar: { text: "な", color: "warm" },
+        avatar: { character: "wonder" },
         title: "🌈RIESM™アンバサダー",
         tags: ["riesm"],
         desc: "みんな、楽しい　そんな世の中が好きです",
@@ -167,9 +173,10 @@ const linkData = [
     {
         name: "れい",
         certification: "🌈RIESM™アンバサダー / AMB-9002",
+        registrationDate: "2026-06-07",
         location: "オンライン中心",
         workshopCount: 0,
-        avatar: { text: "れ", color: "trust" },
+        avatar: { character: "nurturer" },
         title: "🌈RIESM™アンバサダー",
         tags: ["riesm"],
         desc: "これからの活動も楽しみにしています。"
@@ -177,9 +184,10 @@ const linkData = [
     {
         name: "りんこ",
         certification: "🌈RIESM™アンバサダー / AMB-9003",
+        registrationDate: "2026-06-07",
         location: "広島県",
         workshopCount: 0,
-        avatar: { text: "り", color: "warm" },
+        avatar: { character: "keeper" },
         title: "🌈RIESM™アンバサダー",
         tags: ["riesm"],
         desc: "安心して自分らしく働ける文化を作っていきたい。",
