@@ -104,7 +104,8 @@ const linkData = [
         tags: ["tabelab", "riesm"],
         desc: "2000年に社会人になり、早20年が経ちました。選んだ道は、福祉～心理です。福祉系大学を出た私じゃなくても、福祉・心理の仕事を続けてこれた事。資格取得に向けて行ったこと。分野や業界が違っても、人に携わる仕事をしている人とゆるく繋がれればいいなと思い、書き綴っています。",
         linkDesc: "2000年に社会人になり、早20年が経ちました。選んだ道は、福祉～心理です。福祉系大学を出た私じゃなくても、福祉・心理の仕事を続けてこれた事。資格取得に向けて行ったこと。分野や業界が違っても、人に携わる仕事をしている人とゆるく繋がれればいいなと思い、書き綴っています。",
-        ambassadorDesc: "自己理解が進むことで、物事の見方が拡がると思うので、多くの人に知ってもらいたいです。あなたの良さを一緒に見つけたいです。",
+        ambassadorDesc: "あなたの良さを一緒に見つけたいです。",
+        applicationReason: "自己理解が進むことで、物事の見方が拡がると思うので、多くの人に知ってもらいたいです。",
         links: { note: "https://note.com/makoron200x" }
     },
     {
@@ -151,6 +152,19 @@ const linkData = [
         applicationReason: "社内交流会に活用したい"
     },
     {
+        name: "なかやん",
+        certification: "🌈RIESM™アンバサダー / AMB-9009",
+        location: "愛知県",
+        organization: "NTTドコモ",
+        workshopCount: 0,
+        avatar: { text: "な", color: "warm" },
+        title: "🌈RIESM™アンバサダー",
+        tags: ["riesm"],
+        desc: "みんな、楽しい　そんな世の中が好きです",
+        ambassadorDesc: "みんな、楽しい　そんな世の中が好きです",
+        applicationReason: "職場のメンバーの相互理解に活用したいです。"
+    },
+    {
         name: "れい",
         certification: "🌈RIESM™アンバサダー / AMB-9002",
         location: "オンライン中心",
@@ -168,7 +182,9 @@ const linkData = [
         avatar: { text: "り", color: "warm" },
         title: "🌈RIESM™アンバサダー",
         tags: ["riesm"],
-        desc: "安心して自分らしく働ける文化を作っていきたい。"
+        desc: "安心して自分らしく働ける文化を作っていきたい。",
+        ambassadorDesc: "",
+        applicationReason: "働く人たち、特にうちの組織やグループの人たちが、安心して自分らしく能力を発揮できる環境を作ることができれば素晴らしいと思っています。RIESMもきっとそのために活用できる良い取組と感じております。"
     },
     {
         name: "まつだ⭐︎松田真弘",
@@ -369,7 +385,7 @@ const riesmCertificationTypes = {
 // 共通データの公開口です。
 // 各ページはここから必要な項目だけを選び、ページごとの表現で描画します。
 const linkDataMeta = {
-    version: "2026-12-02",
+    version: "2026-12-05",
     communities: {
         tabelab: { label: "たべラボ", href: "https://note.com/ninin2025/membership" },
         riesm: { label: "🌈RIESM™", href: "https://ninin-cc.github.io/guide.html" },
