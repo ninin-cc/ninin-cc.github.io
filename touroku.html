@@ -1225,7 +1225,14 @@
                     .filter(member => member.tags && member.tags.includes('riesm'))
                     .map(member => {
                         const type = getCertificationType(member);
-                        const comment = member.ambassadorDesc || member.desc || '';
+                        const shortComment = Object.prototype.hasOwnProperty.call(member, 'ambassadorDesc')
+                            ? member.ambassadorDesc
+                            : (member.desc || '');
+                        const applicationReason = member.applicationReason || '';
+                        const comment = [
+                            shortComment,
+                            applicationReason ? '登録理由・やってみたいこと：' + applicationReason : ''
+                        ].filter(Boolean).join('\n');
                         return {
                             ...member,
                             certType: type,
