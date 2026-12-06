@@ -3,15 +3,11 @@
   const data = typeof module !== 'undefined' ? require('./questions.js') : window.ANC_DATA;
   const anchors = Object.keys(data.ANCHORS);
   const modes = [
-    { name: 'ワンダー', color: '#ED922E', label: 'オレンジ', desc: '自由・発見・挑戦をひらく' },
-    { name: 'キーパー', color: '#294B78', label: 'ネイビー', desc: '信念・理論・規律を実行へ移す' },
-    { name: 'ナーチャー', color: '#DC86A7', label: 'ピンク', desc: '保護・協調・安心を育む' },
-    { name: 'アダプター', color: '#65B9D8', label: '水色', desc: '洞察・適応・安全を整える' }
+    { key: 'W', name: 'ワンダー', color: '#ED922E', desc: '自由・発見・挑戦' },
+    { key: 'K', name: 'キーパー', color: '#294B78', desc: '信念・理論・規律' },
+    { key: 'N', name: 'ナーチャー', color: '#DC86A7', desc: '保護・調和・協調' },
+    { key: 'A', name: 'アダプター', color: '#65B9D8', desc: '洞察・順応・安心・安全' }
   ];
-  const vectors = {
-    EC: [3, 0, 0, 1], CH: [3, 1, 0, 0], AU: [2, 2, 0, 0], TF: [0, 1, 0, 3],
-    GM: [0, 3, 1, 0], SV: [0, 1, 3, 0], LS: [0, 0, 3, 1], SE: [0, 0, 1, 3]
-  };
   function shuffle(values, random = Math.random) {
     const result = [...values];
     for (let i = result.length - 1; i > 0; i--) {
@@ -22,6 +18,7 @@
   }
   function baseScores(answers) {
     const scores = Object.fromEntries(anchors.map(key => [key, 0]));
+    const avoidance = { ...scores };
     data.QUESTIONS.forEach(({ id, typeA, typeB }) => {
       const a = answers[id - 1];
       if (!Number.isInteger(a) || a < 0 || a > 3) return;
@@ -29,64 +26,46 @@
       scores[typeB] += 3 - a;
     });
     data.CARDS.forEach(({ id, options }) => {
-      const option = options[answers[id - 1]];
-      if (option) scores[option[0]] += 3;
+      const answer = answers[id - 1];
+      const keep = options[answer?.keep];
+      const drop = options[answer?.drop];
+      if (keep) scores[keep[0]] += 3;
+      if (drop && drop !== keep) avoidance[drop[0]] += 2;
     });
-    return scores;
+    const net = Object.fromEntries(anchors.map(key => [key, scores[key] - avoidance[key]]));
+    return { seeking: scores, avoidance, net };
   }
   function rank(scores, tieOrder = anchors) {
     return [...tieOrder].sort((a, b) => scores[b] - scores[a]);
   }
   function candidates(answers, tieOrder) {
-    const sorted = rank(baseScores(answers), tieOrder);
+    const sorted = rank(baseScores(answers).net, tieOrder);
     return { plus: sorted.slice(0, 3), minus: sorted.slice(-3).reverse() };
   }
-  function palette(weights) {
-    const sums = modes.map((_, i) => anchors.reduce((sum, key) => sum + (weights[key] || 0) * vectors[key][i], 0));
-    const total = sums.reduce((a, b) => a + b, 0);
-    return sums.map(sum => total ? 100 * sum / total : 0);
+  function anchorResult(answers, tieOrder) {
+    const { net } = baseScores(answers);
+    const sorted = rank(net, tieOrder);
+    return { top3: sorted.slice(0, 3), bottom1: sorted.at(-1), net };
   }
-  function classify(shares) {
-    const order = modes.map((_, i) => i).sort((a, b) => shares[b] - shares[a]);
-    if (shares[order[0]] - shares[order[3]] <= 8) return { kind: 'balanced', leaders: [] };
-    const leaders = order.filter(i => shares[order[0]] - shares[i] <= 4);
-    return { kind: leaders.length === 1 ? 'single' : 'mixed', leaders };
+  function validModePicks(picks) {
+    return Array.isArray(picks) && picks.length === 2 && picks[0] !== picks[1]
+      && picks.every(key => modes.some(mode => mode.key === key));
   }
-  function calculate(answers, plus, minus, tieOrder) {
-    const seeking = baseScores(answers);
-    plus.forEach((key, index) => { seeking[key] += index === 0 ? 3 : 2; });
-    const finalScores = { ...seeking, [minus]: seeking[minus] - 2 };
-    const sorted = rank(finalScores, tieOrder);
-    const bottom1 = sorted.at(-1);
-    const avoidance = { [minus]: 1 };
-    avoidance[bottom1] = 1;
-    const sought = palette(seeking);
-    const avoided = palette(avoidance);
-    const profile = classify(sought);
-    const opposite = classify(avoided);
-    const contrast = !profile.leaders.length || !opposite.leaders.length ? 'balanced' :
-      profile.leaders.some(i => opposite.leaders.includes(i)) ? 'overlap' : 'contrast';
-    const relation = !profile.leaders.length
-      ? (opposite.leaders.length ? 'sought_balanced' : 'both_balanced')
-      : (opposite.leaders.length ? contrast : 'avoided_balanced');
-    return { top3: sorted.slice(0, 3), bottom1, finalScores, sought, avoided, profile, opposite, contrast, relation };
+  function scoreModes(scenePicks) {
+    const points = Object.fromEntries(modes.map(mode => [mode.key, 0]));
+    for (const picks of scenePicks) {
+      if (!validModePicks(picks)) continue;
+      points[picks[0]] += 2;
+      points[picks[1]] += 1;
+    }
+    return modes.map(mode => ({
+      ...mode,
+      points: points[mode.key],
+      rank: 1 + modes.filter(other => points[other.key] > points[mode.key]).length,
+      share: 100 * points[mode.key] / 9
+    }));
   }
-  function comment(result) {
-    const colors = profile => profile.leaders.map(i => modes[i].label).join('と');
-    const lead = result.profile.leaders.length
-      ? `おぬしが求める働き方には、${colors(result.profile)}の彩りが${result.profile.kind === 'mixed' ? '重なって現れて' : 'ひときわ濃く現れて'}おるようじゃ。`
-      : 'おぬしが求める働き方には、四つの彩りが比較的均等に混ざっておるようじゃ。';
-    const avoided = colors(result.opposite);
-    const readings = {
-      both_balanced: '避けたい場面にも、四つの彩りが比較的均等に混ざっておる。色を一つに絞らず、どの言葉に心が動いたかを見返してみるとよいぞ。',
-      avoided_balanced: '一方、避けたい場面は一つの彩りに偏っておらぬ。どんな条件が重なると息苦しくなるか、選んだ言葉に耳を澄ませてみようかのぅ。',
-      sought_balanced: `避けたい場面には、${avoided}の彩りが目立つのじゃ。どんな働き方ならその息苦しさを減らせるか、考えてみるとよいぞ。`,
-      overlap: `避けたい場面には、${avoided}の彩りが出ておる。同じ彩りの中でも、望む形と望まぬ形の境目がはっきりしておるようじゃ。`,
-      contrast: `避けたい場面には、${avoided}の彩りが出ておる。求める彩りとの違いを手がかりに、どんな環境で働きたいか考えてみようかのぅ。`
-    };
-    return `${lead}\n\n${readings[result.relation]}`;
-  }
-  const api = { anchors, modes, vectors, shuffle, baseScores, candidates, calculate, comment };
+  const api = { anchors, modes, shuffle, baseScores, candidates, anchorResult, validModePicks, scoreModes };
   if (typeof module !== 'undefined') module.exports = api;
   else window.ANC_COLORS = api;
 }

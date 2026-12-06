@@ -1,0 +1,25 @@
+.guide-back { display: inline-block; margin: 12px 0; color: #fff0cf; }
+.guide-paper { background: #f8efd9; color: #332519; border: 1px solid #ad7745; border-radius: 9px; overflow: hidden; }
+.guide-header, .guide-section { padding: clamp(18px, 4vw, 34px); }
+.guide-header { background: #faf3e2; text-align: center; }
+.guide-header h1, .guide-section :is(h2, h3, h4) { color: #56351f; }
+.guide-header nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; }
+.guide-paper a { color: #713c19; text-underline-offset: .2em; }
+.guide-section { border-top: 1px solid #d3bda0; scroll-margin-top: 10px; overflow-wrap: anywhere; }
+.guide-section h2 { margin: 0 0 16px; font-size: 1.45rem; }
+.guide-section h3 { margin: 24px 0 10px; font-size: 1.1rem; }
+.guide-section h4 { margin: 0 0 8px; }
+.guide-facts { display: flex; flex-wrap: wrap; gap: 8px; text-align: center; }
+.guide-facts div { flex: 1 1 110px; padding: 8px; border: 1px solid #d3bda0; border-radius: 6px; }
+.guide-facts dd { margin: 0; font-weight: 700; }
+.guide-schedule { display: grid; grid-template-columns: minmax(5rem, auto) minmax(0, 1fr); gap: 8px 12px; }
+.guide-schedule dt { color: #694023; font-weight: 700; }
+.guide-schedule dd { margin: 0; }
+.guide-step, .guide-section details { background: #fff9eb; border: 1px solid #d3bda0; border-radius: 7px; padding: 12px 15px; margin: 12px 0; }
+.guide-section summary { cursor: pointer; font-weight: 700; color: #694023; }
+.guide-callout, .guide-step blockquote { border-left: 4px solid #b46932; background: #f7e7cb; padding: 10px 14px; margin: 10px 0; }
+.guide-callout p:last-child { margin-bottom: 0; }
+@media screen and (max-width: 420px) {
+  .guide-schedule { grid-template-columns: 1fr; gap: 2px; }
+  .guide-schedule dd { margin-bottom: 9px; }
+}
