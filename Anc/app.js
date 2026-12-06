@@ -156,8 +156,11 @@ const title = document.title;
 const key = 'ninin-career-anchor-v2';
 const modeGuideLabel = 'RIESM™の4モード';
 const modeGuidePath = '../riesm/index.html#term-modes';
-const modeExplanation = modeGuideLabel + 'が今回どのように表れているかを表示しています。';
-const modeBarWidth = share => 100 * (Math.min(60, Math.max(-10, share)) + 10) / 70;
+const modeExplanation = '前半の設問で選んだ言葉と、町づくりの3場面で選んだ行動に、' + modeGuideLabel + 'がどのように表れたかを示しています。';
+const naturalBalanceLabel = '「ありのまま」のバランス';
+const modeReflection = modeGuideLabel + 'は' + naturalBalanceLabel + 'の他、仕事の選択やリーダーシップを発揮する場面などでは変わるのじゃよ。おぬしはどうだったかの？';
+const tuneModes = new URLSearchParams(location.search).get('mode') === 'tuning';
+let sceneModeWeight = 60;
 const resonancePrompt = 'この言葉を選んだのは、これまでのどんな経験を思い出したからですか？';
 const reflection = 'この言葉のどの部分に違和感がありましたか？';
 const sceneReflection = 'これを今読んで、どう感じるかの？';
@@ -483,7 +486,7 @@ function modeQuestion() {
   const guide = picks.length === 2 ? 'これでよければ「次へ」を押してくださいね。'
     : picks.length === 1 ? '② 次に自然にしそうなカードを1枚選んでください。'
     : '① いちばん自然にしそうなカードを1枚選んでください。';
-  return `<section class="panel" aria-label="${esc(scene.title)}"><p class="eyebrow">${esc(scene.title)}</p>
+  return `<section class="panel" aria-label="関わり方を選ぶ">
     <div class="card-question">${dialogue('refrem', scene.prompt)}</div>
     <div class="choices card-choices" role="group" aria-label="自然にしそうな動きを順に2枚選ぶ">${order.map((mode, index) => {
       const rank = picks.indexOf(mode);
@@ -506,7 +509,8 @@ function resultData() {
   const scenes = modeSceneKeys().map(key => ({
     ...DATA.MODE_SCENES[key], picks: state.modeScenes[key].picks
   }));
-  const modes = COLORS.scoreModes(scenes.map(scene => scene.picks)).sort((a, b) => b.share - a.share);
+  const modes = COLORS.scoreResponseModes(state.answers, scenes.map(scene => scene.picks), sceneModeWeight)
+    .sort((a, b) => b.share - a.share);
   return { ...scores, scenes, modes, declaration: state.declaration || generated };
 }
 const safeUrl = value => {
@@ -540,6 +544,12 @@ function anchorGuide() {
     <form method="dialog"><button class="ghost">閉じる</button></form>
   </dialog>`;
 }
+function renderModeBars(modes) {
+  return modes.map(mode => `<div>
+    <div class="mode-label"><b style="--mode-color:${mode.color}">${mode.name}(${mode.key})</b><span>${mode.desc}</span></div>
+    <div class="track" aria-hidden="true"><i style="width:${mode.share}%;background:${mode.color}"></i></div>
+  </div>`).join('');
+}
 function result() {
   const r = resultData();
   const rejected = DATA.ANCHOR_MINUS_REACTIONS[state.minus];
@@ -554,11 +564,15 @@ function result() {
     </section>
     <section class="report-modes" aria-label="RIESM™の4モード">
       <p>${modeExplanation.replace(modeGuideLabel, `<a href="${modeGuidePath}" target="_blank" rel="noopener">${modeGuideLabel}</a>`)}</p>
-      <div class="palette">${r.modes.map(mode => `<div>
-        <div class="mode-label"><b style="--mode-color:${mode.color}">${mode.name}(${mode.key})</b><span>${mode.desc}</span></div>
-        <div class="track" aria-hidden="true"><i style="width:${modeBarWidth(mode.share)}%;background:${mode.color}"></i></div>
-      </div>`).join('')}</div>
+      <div class="palette" id="result-mode-bars">${renderModeBars(r.modes)}</div>
     </section>
+    ${tuneModes ? `<div class="mode-tuning export-actions">
+      <label for="scene-mode-weight">開発用：Q16〜18の配点枠</label>
+      <input id="scene-mode-weight" type="range" min="0" max="100" step="1" value="${sceneModeWeight}">
+      <output id="mode-weight-label" for="scene-mode-weight">Q16〜18 ${sceneModeWeight}% ／ Q1〜14 ${100 - sceneModeWeight}%</output>
+      <p>配点枠の比率です。手がかりがない回答は加点しないため、実際の寄与は異なります。初期値は60%です。</p>
+    </div>` : ''}
+    ${dialogue('refrem', modeReflection).replace(naturalBalanceLabel, `<a href="../rm/index.html" target="_blank" rel="noopener">${naturalBalanceLabel}</a>`)}
     <h1>私の心の錨</h1>
     ${dialogue('haruka', 'あなたが共感した二つの言葉から、「私の心の錨」をまとめてみました。しっくりくる言い方があったら、「自分の言葉に整える」で書き換えてみてくださいね。', { rubyAnchor: true })}
     <div class="parchment declaration">${esc(r.declaration)}</div>
@@ -665,7 +679,8 @@ function print() {
 async function copy() {
   const c = CONTACT_CONFIG;
   const body = app.querySelector('.report').innerText;
-  const text = [body.replace(/自分の言葉に整える|画像で保存|結果をコピー|PDF保存 \/ 印刷|回答を見直す|最初からやり直す/g, ''), c.consultationUrl, c.profileUrl].filter(Boolean).join('\n');
+  const modeShares = resultData().modes.map(mode => `${mode.name}(${mode.key}) ${mode.share.toFixed(1)}%`).join(' / ');
+  const text = [body.replace(/自分の言葉に整える|画像で保存|結果をコピー|PDF保存 \/ 印刷|回答を見直す|最初からやり直す/g, ''), modeShares, c.consultationUrl, c.profileUrl].filter(Boolean).join('\n');
   try { await navigator.clipboard.writeText(text); notify('結果をコピーしました。'); }
   catch {
     const area = document.createElement('textarea');
@@ -766,7 +781,7 @@ async function saveImage() {
       ctx.fillStyle = '#403125';
       ctx.fillRect(inset, y + 40, available, 15);
       ctx.fillStyle = mode.color;
-      ctx.fillRect(inset, y + 40, available * modeBarWidth(mode.share) / 100, 15);
+      ctx.fillRect(inset, y + 40, available * mode.share / 100, 15);
       y += 77;
     }
     y += 16;
@@ -792,6 +807,13 @@ async function saveImage() {
     setTimeout(() => URL.revokeObjectURL(href), 3000);
   } catch { notify('画像を作成できませんでした。'); }
 }
+app.addEventListener('input', event => {
+  if (!tuneModes || event.target.id !== 'scene-mode-weight') return;
+  sceneModeWeight = Number(event.target.value);
+  app.querySelector('#mode-weight-label').textContent =
+    `Q16〜18 ${sceneModeWeight}% ／ Q1〜14 ${100 - sceneModeWeight}%`;
+  app.querySelector('#result-mode-bars').innerHTML = renderModeBars(resultData().modes);
+});
 app.addEventListener('submit', event => {
   if (event.target.id !== 'declaration-editor') return;
   event.preventDefault();

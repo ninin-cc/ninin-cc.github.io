@@ -4,7 +4,7 @@
   const anchors = Object.keys(data.ANCHORS);
   const modes = [
     { key: 'W', name: 'ワンダー', color: '#ED922E', desc: '自由・発見・挑戦' },
-    { key: 'K', name: 'キーパー', color: '#294B78', desc: '信念・理論・規律' },
+    { key: 'K', name: 'キーパー', color: '#294B78', desc: '信念・理論・規律・使命' },
     { key: 'N', name: 'ナーチャー', color: '#DC86A7', desc: '保護・調和・協調' },
     { key: 'A', name: 'アダプター', color: '#65B9D8', desc: '洞察・順応・安心・安全' }
   ];
@@ -65,7 +65,38 @@
       share: 100 * points[mode.key] / 9
     }));
   }
-  const api = { anchors, modes, shuffle, baseScores, candidates, anchorResult, validModePicks, scoreModes };
+  function scoreResponseModes(answers, scenePicks, sceneWeight = 60) {
+    // 前半の配分比は固定し、全体の枠だけを伸縮する。
+    const earlyWeight = (100 - sceneWeight) / 2;
+    const points = Object.fromEntries(modes.map(({ key }) => [key, 0]));
+    function add(cues, weight) {
+      for (const [key, value] of Object.entries(cues || {})) points[key] += value * weight;
+    }
+    for (const { id, modeA, modeB } of data.QUESTIONS) {
+      const answer = answers[id - 1];
+      if (!Number.isInteger(answer) || answer < 0 || answer > 3) continue;
+      add(modeA, earlyWeight * answer / 24);
+      add(modeB, earlyWeight * (3 - answer) / 24);
+    }
+    for (const { id, options } of data.CARDS) {
+      const answer = answers[id - 1];
+      const keep = options[answer?.keep]?.[2];
+      if (!keep) continue;
+      const drop = answer.keep === answer.drop ? {} : options[answer.drop]?.[2] || {};
+      const contrast = Object.fromEntries(Object.entries(keep).map(([key, value]) =>
+        [key, value - .25 * Math.min(value, drop[key] || 0)]));
+      add(contrast, earlyWeight / 6);
+    }
+    // 3場面を均等に扱う。Q15・Q19はこの集計に含めない。
+    for (const { key, points: score } of scoreModes(scenePicks.slice(0, 3))) {
+      points[key] += sceneWeight * score / 9;
+    }
+    const total = Object.values(points).reduce((sum, value) => sum + value, 0);
+    return modes.map(mode => ({
+      ...mode, share: total ? 100 * points[mode.key] / total : 0
+    }));
+  }
+  const api = { anchors, modes, shuffle, baseScores, candidates, anchorResult, validModePicks, scoreModes, scoreResponseModes };
   if (typeof module !== 'undefined') module.exports = api;
   else window.ANC_COLORS = api;
 }

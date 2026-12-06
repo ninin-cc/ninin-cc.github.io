@@ -287,6 +287,9 @@ button:disabled { cursor: default; opacity: .45; }
 .mode-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 .mode-label b { color: color-mix(in srgb, var(--mode-color) 67%, white); }
 .mode-label span { font-size: .86em; }
+.mode-tuning.export-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 14px; border: 1px solid #a87b43; border-radius: 8px; background: #21150ee8; color: #fff4db; }
+.mode-tuning input { width: 100%; accent-color: var(--accent); }
+.mode-tuning p { margin: 0; font-size: .88rem; }
 @media screen {
   .report-modes { margin-block: 14px; padding: 12px 14px; border-radius: 8px; background: rgb(0 0 0 / 32%); color: var(--text); }
   .report-modes > p { margin-top: 0; }
