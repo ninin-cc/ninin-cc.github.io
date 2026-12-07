@@ -35,68 +35,42 @@
     const net = Object.fromEntries(anchors.map(key => [key, scores[key] - avoidance[key]]));
     return { seeking: scores, avoidance, net };
   }
-  function rank(scores, tieOrder = anchors) {
-    return [...tieOrder].sort((a, b) => scores[b] - scores[a]);
-  }
-  function candidates(answers, tieOrder) {
-    const sorted = rank(baseScores(answers).net, tieOrder);
-    return { plus: sorted.slice(0, 3), minus: sorted.slice(-3).reverse() };
-  }
-  function anchorResult(answers, tieOrder) {
+  function anchorResult(answers, tieOrder = anchors) {
     const { net } = baseScores(answers);
-    const sorted = rank(net, tieOrder);
-    return { top3: sorted.slice(0, 3), bottom1: sorted.at(-1), net };
+    const sorted = [...tieOrder].sort((a, b) => net[b] - net[a]);
+    const candidates = sorted.filter(key => net[key] >= net[sorted[2]]);
+    const ranks = Object.fromEntries(anchors.map(key => [
+      key, 1 + anchors.filter(other => net[other] > net[key]).length
+    ]));
+    return { candidates, ranks, net };
   }
-  function validModePicks(picks) {
-    return Array.isArray(picks) && picks.length === 2 && picks[0] !== picks[1]
-      && picks.every(key => modes.some(mode => mode.key === key));
+  const modeKeys = modes.map(mode => mode.key);
+  function validRanking(order) {
+    return Array.isArray(order) && order.length === modeKeys.length &&
+      new Set(order).size === modeKeys.length && order.every(key => modeKeys.includes(key));
   }
-  function scoreModes(scenePicks) {
-    const points = Object.fromEntries(modes.map(mode => [mode.key, 0]));
-    for (const picks of scenePicks) {
-      if (!validModePicks(picks)) continue;
-      points[picks[0]] += 2;
-      points[picks[1]] += 1;
+  function initialRanking(base, slot) {
+    return [...base.slice(slot), ...base.slice(0, slot)];
+  }
+  function moveRankedCard(order, from, to) {
+    const next = [...order];
+    const [card] = next.splice(from, 1);
+    next.splice(to, 0, card);
+    return next;
+  }
+  function scoreModes(rankings) {
+    const points = Object.fromEntries(modeKeys.map(key => [key, 0]));
+    for (const order of rankings) {
+      if (validRanking(order)) order.forEach((key, index) => { points[key] += 3 - index; });
     }
     return modes.map(mode => ({
       ...mode,
       points: points[mode.key],
-      rank: 1 + modes.filter(other => points[other.key] > points[mode.key]).length,
-      share: 100 * points[mode.key] / 9
-    }));
+      width: 100 * points[mode.key] / 12
+    })).sort((a, b) => b.points - a.points);
   }
-  function scoreResponseModes(answers, scenePicks, sceneWeight = 60) {
-    // 前半の配分比は固定し、全体の枠だけを伸縮する。
-    const earlyWeight = (100 - sceneWeight) / 2;
-    const points = Object.fromEntries(modes.map(({ key }) => [key, 0]));
-    function add(cues, weight) {
-      for (const [key, value] of Object.entries(cues || {})) points[key] += value * weight;
-    }
-    for (const { id, modeA, modeB } of data.QUESTIONS) {
-      const answer = answers[id - 1];
-      if (!Number.isInteger(answer) || answer < 0 || answer > 3) continue;
-      add(modeA, earlyWeight * answer / 24);
-      add(modeB, earlyWeight * (3 - answer) / 24);
-    }
-    for (const { id, options } of data.CARDS) {
-      const answer = answers[id - 1];
-      const keep = options[answer?.keep]?.[2];
-      if (!keep) continue;
-      const drop = answer.keep === answer.drop ? {} : options[answer.drop]?.[2] || {};
-      const contrast = Object.fromEntries(Object.entries(keep).map(([key, value]) =>
-        [key, value - .25 * Math.min(value, drop[key] || 0)]));
-      add(contrast, earlyWeight / 6);
-    }
-    // 3場面を均等に扱う。Q15・Q19はこの集計に含めない。
-    for (const { key, points: score } of scoreModes(scenePicks.slice(0, 3))) {
-      points[key] += sceneWeight * score / 9;
-    }
-    const total = Object.values(points).reduce((sum, value) => sum + value, 0);
-    return modes.map(mode => ({
-      ...mode, share: total ? 100 * points[mode.key] / total : 0
-    }));
-  }
-  const api = { anchors, modes, shuffle, baseScores, candidates, anchorResult, validModePicks, scoreModes, scoreResponseModes };
+  const api = { anchors, modes, modeKeys, shuffle, baseScores, anchorResult,
+    validRanking, initialRanking, moveRankedCard, scoreModes };
   if (typeof module !== 'undefined') module.exports = api;
   else window.ANC_COLORS = api;
 }

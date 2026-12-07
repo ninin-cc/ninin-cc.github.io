@@ -153,17 +153,12 @@ const NININ_HOME_URL = 'https://ninin-cc.github.io/';
 
 const app = document.querySelector('#app');
 const title = document.title;
-const key = 'ninin-career-anchor-v2';
+const key = 'ninin-career-anchor-v3';
 const modeGuideLabel = 'RIESM™の4モード';
 const modeGuidePath = '../riesm/index.html#term-modes';
-const modeExplanation = '前半の設問で選んだ言葉と、町づくりの3場面で選んだ行動に、' + modeGuideLabel + 'がどのように表れたかを示しています。';
-const naturalBalanceLabel = '「ありのまま」のバランス';
-const modeReflection = modeGuideLabel + 'は' + naturalBalanceLabel + 'の他、仕事の選択やリーダーシップを発揮する場面などでは変わるのじゃよ。おぬしはどうだったかの？';
-const tuneModes = new URLSearchParams(location.search).get('mode') === 'tuning';
-let sceneModeWeight = 60;
+const modeExplanation = 'この4場面で、上の順位に置いたほど点が高くなります。各モードは最大12点です。';
 const resonancePrompt = 'この言葉を選んだのは、これまでのどんな経験を思い出したからですか？';
-const reflection = 'この言葉のどの部分に違和感がありましたか？';
-const sceneReflection = 'これを今読んで、どう感じるかの？';
+const sceneReflection = '場面が変わると、一番上に置いた行動はどう変わりましたか？';
 const THEME_OPTIONS = [
   { key: 'parchment', label: 'Aに近い', description: '羊皮紙のような背景。' },
   { key: 'clear', label: 'どちらかと\nいえばA', description: '背景の酒場がよく見える透明。' },
@@ -175,33 +170,24 @@ const makeStoryImages = () => Object.fromEntries(
   COLORS.shuffle([1, 2, 3, 4, 5, 6, 7, 8]).map((image, index) => [COLORS.anchors[index], image])
 );
 const fresh = () => ({
-  uiTheme: 'clear', answers: Array(14).fill(null), plus: [], expandedAnchors: false, minus: '',
-  modeScenes: {}, tieOrder: COLORS.shuffle(COLORS.anchors), declaration: '', resume: 0, storyImages: makeStoryImages()
+  uiTheme: 'clear', answers: Array(8).fill(null), plus: [], expandedAnchors: false,
+  modeScenes: {}, drafts: {}, initialModes: COLORS.shuffle(COLORS.modeKeys), tieOrder: COLORS.shuffle(COLORS.anchors), declaration: '', resume: 0, storyImages: makeStoryImages()
 });
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(key));
-    if (saved?.answers?.length === 14 && new Set(saved.tieOrder).size === 8 &&
-        COLORS.anchors.every(k => saved.tieOrder.includes(k)) &&
+    if (saved?.answers?.length === 8 && COLORS.validRanking(saved.initialModes) &&
         Array.isArray(saved.plus) && typeof saved.declaration === 'string') {
-      if (!THEME_KEYS.includes(saved.uiTheme)) {
-        saved.uiTheme = 'clear';
-        try { localStorage.setItem(key, JSON.stringify(saved)); } catch { /* Keep the migrated session in memory. */ }
-      }
-      const images = COLORS.anchors.map(anchor => saved.storyImages?.[anchor]);
-      if (new Set(images).size !== 8 || !images.every(n => Number.isInteger(n) && n >= 1 && n <= 8)) {
-        saved.storyImages = makeStoryImages();
-        try { localStorage.setItem(key, JSON.stringify(saved)); } catch { /* Keep the migrated session in memory. */ }
-      }
-      if (!saved.modeScenes || typeof saved.modeScenes !== 'object') {
-        saved.modeScenes = {};
-        if (saved.resume >= 16) saved.resume = 16;
-      }
       saved.plus = [...new Set(saved.plus.filter(key => COLORS.anchors.includes(key)))].slice(0, 2);
       return saved;
     }
-  } catch { /* A restricted browser can still run the work in memory. */ }
-  return fresh();
+    // The previous questionnaire used different prompts and response indices.
+    const old = JSON.parse(localStorage.getItem('ninin-career-anchor-v2'));
+    const next = fresh();
+    if (THEME_KEYS.includes(old?.uiTheme)) next.uiTheme = old.uiTheme;
+    if (typeof old?.declaration === 'string') next.declaration = old.declaration;
+    return next;
+  } catch { return fresh(); }
 }
 let state = load();
 let page = 0;
@@ -214,6 +200,8 @@ let themeChoosing = false;
 let storyStage = 'intro';
 let lastSelectedCard = null;
 let toastTimer;
+let selectedRank = null;
+let rankNotice = '';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
@@ -227,40 +215,42 @@ function save() {
   try { localStorage.setItem(key, JSON.stringify(state)); }
   catch { notify('このブラウザでは途中保存できません。画面を閉じずに進めてください。'); }
 }
-const candidates = () => COLORS.candidates(state.answers, state.tieOrder);
-const modeSceneKeys = () => [...state.plus, 'common'];
-function modeSceneState(key) {
-  return state.modeScenes[key] ??= { order: COLORS.shuffle(COLORS.modes.map(mode => mode.key)), picks: [] };
-}
+const candidates = () => COLORS.anchorResult(state.answers, state.tieOrder);
+const modeSceneKeys = () => [...state.plus, 'marketOpening', 'marketReview'];
 const validChoice = value => Number.isInteger(value) && value >= 0 && value <= 3;
+const sceneIndex = () => page - 10;
+function sceneOrder() {
+  const key = modeSceneKeys()[sceneIndex()];
+  const order = state.drafts[key] ?? state.modeScenes[key];
+  return COLORS.validRanking(order) ? order : COLORS.initialRanking(state.initialModes, sceneIndex());
+}
 function firstIncomplete() {
-  const missing = state.answers.findIndex((value, i) => i < 8 ? !validChoice(value) : !validChoice(value?.keep) || !validChoice(value?.drop) || value.keep === value.drop);
+  const missing = state.answers.findIndex((value, i) => i < 4 ? !validChoice(value) :
+    !validChoice(value?.keep) || !validChoice(value?.drop) || value.keep === value.drop);
   if (missing >= 0) return missing + 1;
-  const options = candidates();
-  if (state.plus.length !== 2 || new Set(state.plus).size !== 2 || !state.plus.every(k => COLORS.anchors.includes(k))) return 15;
-  const missingScene = modeSceneKeys().findIndex(key => !COLORS.validModePicks(state.modeScenes[key]?.picks));
-  if (missingScene >= 0) return 16 + missingScene;
-  return options.minus.includes(state.minus) ? 20 : 19;
+  if (state.plus.length !== 2) return 9;
+  const missingScene = modeSceneKeys().findIndex(key => !COLORS.validRanking(state.modeScenes[key]));
+  return missingScene >= 0 ? 10 + missingScene : 14;
 }
 function go(target, replace = false, targetStoryStage = 'intro') {
   lastSelectedCard = null;
+  selectedRank = null;
+  rankNotice = '';
+  cancelRankDrag();
   page = Math.max(0, Math.min(Number(target) || 0, firstIncomplete()));
   themeChoosing = false;
   pendingScaleChoice = null;
   pendingThemeChoice = null;
-  storyStage = page === 9 || page === 15 ? targetStoryStage : 'intro';
+  storyStage = page === 5 || page === 9 ? targetStoryStage : 'intro';
   if (page > 0) {
     state.resume = reviewing ? firstIncomplete() : page;
     save();
   }
-  if (page >= 16 && page <= 18) {
-    modeSceneState(modeSceneKeys()[page - 16]);
-    save();
-  }
   editing = false;
   history[replace ? 'replaceState' : 'pushState']({ anchorPage: page, reviewing, storyStage }, '');
-  render();
+  render(true);
   window.scrollTo(0, 0);
+  app.querySelector('#ranking-title')?.focus({ preventScroll: true });
 }
 function turnPage(target, stage = 'intro') {
   document.querySelector('.page-turn-sheet')?.remove();
@@ -309,11 +299,13 @@ window.addEventListener('popstate', event => {
   if (event.state?.themeChoosing) return showThemeChooser(true);
   go(event.state?.anchorPage ?? 0, true, event.state?.storyStage || 'intro');
 });
-function dialogue(who, message, { rubyAnchor = false, examples = [] } = {}) {
+function dialogue(who, message, { rubyAnchor = false, examples = [], typing = false } = {}) {
   const character = DATA.CONFIG[who === 'haruka' ? 'char2' : 'char1'];
   const text = esc(message);
   const content = rubyAnchor ? text.replaceAll('錨', '<ruby>錨<rt>いかり</rt></ruby>') : text;
-  const body = examples.length
+  const body = typing ? `<p><span class="sr-only">${text}</span><span aria-hidden="true">${Array.from(message, (char, i) =>
+      `<span class="typed-character" style="--character-index:${i}">${esc(char)}</span>`).join('')}</span></p>`
+    : examples.length
     ? content.split('\n\n').map((paragraph, i) => `<p>${paragraph}</p>${examples[i] || ''}`).join('')
     : `<p>${content}</p>`;
   return `<div class="dialogue ${who}"><img src="${esc(character.img)}" alt="" width="76" height="76"><div><strong>${esc(character.name)}</strong>${body}</div></div>`;
@@ -324,12 +316,12 @@ function dock(step, count) {
   const gauge = count === undefined ? '' : `<div class="gauge" role="status">
     <span class="diamonds" aria-hidden="true">${[0, 1].map(i => `<i class="selection-diamond${i < count ? ' is-selected' : ''}"></i>`).join('')}</span>
     <span class="sr-only">${count} / 2 選択済み</span></div>`;
-  const progressLabel = page <= 19 ? `第${page}問 / 全19問` : '完了';
+  const progressLabel = page <= 13 ? `第${page}問 / 全13問` : '完了';
   return `<div class="dock">${gauge}<div class="dock-row">${button('top', 'TOPへ戻る', 'ghost')}<span>${step}</span><strong>${progressLabel}</strong></div>
-    <progress aria-label="ワーク全体の進捗" aria-valuetext="${progressLabel}" max="19" value="${Math.min(page, 19)}"></progress></div>`;
+    <progress aria-label="ワーク全体の進捗" aria-valuetext="${progressLabel}" max="13" value="${Math.min(page, 13)}"></progress></div>`;
 }
 function navigation(valid) {
-  return `<div class="nav">${button('back', '戻る', 'ghost')}${button('next', page === 19 ? '結果を見る' : '次へ', 'primary', !valid)}</div>
+  return `<div class="nav">${button('back', '戻る', 'ghost')}${button('next', '次へ', 'primary', !valid)}</div>
     ${reviewing ? button('result', '結果画面へ戻る', 'ghost') : ''}`;
 }
 function siteFooter() {
@@ -345,10 +337,10 @@ function top() {
     <p class="eyebrow">RIESM亭での語らい</p><h1>キャリアアンカー</h1><p>～心の錨を観る魔法～</p>
     </header>
     ${dialogue('refrem', 'よく来たな。\nここでは、おぬしが大切にしている「Role＝役割」における「絶対に譲れない軸」を見極めるための問いを用意したぞい。直感で答えてゆくのじゃ。')}
-    ${dialogue('haruka', '全部で19問です。はじめに働くうえで大切にしたいことを選び、後半は町づくりの物語で、どんな関わり方が自然かを考えます。\n4段階の印や選択肢から、自分が「そう感じる」ところを選んでくださいね！')}
+    ${dialogue('haruka', '全部で13問です。はじめに働くうえで大切にしたいことを選び、後半は町づくりの物語で、どんな関わり方が自然かを考えます。\n後半では、4枚の行動カードを大切にしたい順に並べてくださいね！')}
     <div class="choices definitions">
       <section class="card"><h2>『キャリアアンカー（心の錨）』とは？</h2><p>働き方を選ぶときに、これだけは手放したくないと思う価値観や、やりがいのよりどころじゃ。</p></section>
-      <section class="card"><h2>このワークで観えること</h2><p>問いと物語を通して、今大切にしたい錨と、距離を置きたい働き方を見つめるのじゃ。</p></section>
+      <section class="card"><h2>このワークで観えること</h2><p>問いと物語を通して、今大切にしたい錨と、場面ごとに優先したい行動を見つめるのじゃ。</p></section>
     </div>
     <div class="top-start-menu">
       ${button('start', 'はじめる', 'primary')}
@@ -394,24 +386,29 @@ function themePicker() {
   </section>`;
 }
 function cardSelectionExample(showDiscard) {
-  return `<div class="card-selection-example" role="img" aria-label="${showDiscard ? '見本：手に取るカードは下に、捨てるカードは上に移動します' : '見本：手に取るカードが下に移動します'}">
-    ${['', '手に取る', showDiscard ? '捨てる' : '', ''].map(mark =>
-      `<span class="example-card" data-mark="${mark}" aria-hidden="true">${mark ? `<span>${mark}</span>` : ''}</span>`
+  return `<div class="card-selection-example" role="img" aria-label="${showDiscard ? '見本：手に取るカードは大きく、手放すカードは小さくなります' : '見本：手に取るカードが大きくなります'}">
+    ${['手に取る', '', '', showDiscard ? '手放す' : ''].map(mark =>
+      `<span class="example-card" data-mark="${mark}" data-demo-active="${mark === (showDiscard ? '手放す' : '手に取る')}" aria-hidden="true">${mark ? `<span>${mark}</span>` : ''}</span>`
     ).join('')}
   </div>`;
 }
 function cardIntro() {
-  return `<section class="panel"><h1>ここからはカード選び！</h1>
-    ${dialogue('haruka', 'ここからは、4枚のカードから2枚を選びます。\n\n① まず、今の自分がいちばん大切にしたいカードを1枚押してください。「手に取る」の印がつきます。\n\n② 次に、残りの3枚から、今の自分なら捨ててもいいカードを1枚押してください。「捨てる」の印がつきます。\n\n選び直したいときは、印がついたカードをもう一度押すと、その選択だけ取り消せます。2枚が決まったら「次へ」を押してくださいね。', {
-      examples: ['', cardSelectionExample(false), cardSelectionExample(true)]
-    })}
-    <div class="nav">${button('back', '戻る', 'ghost')}${button('card-select', 'カード選びへ進む', 'primary')}</div>
+  const second = storyStage === 'card-discard';
+  const heading = second ? '② 手放すカードを選ぶ' : '① 手に取るカードを選ぶ';
+  const message = second
+    ? '残りの3枚から、手放すカードを1枚押してください。「手放す」の印がつきます。\n\n選び直したいときは、印がついたカードをもう一度押すと、その選択だけ取り消せます。2枚が決まったら「次へ」を押してくださいね。'
+    : 'ここからは、4枚のカードから2枚を選びます。まず、今の自分がいちばん大切にしたいカードを1枚押してください。「手に取る」の印がつきます。';
+  return `<section class="panel"><h1>${heading}</h1>
+    ${dialogue('haruka', message, { examples: [cardSelectionExample(second)] })}
+    <div class="nav">${button('back', '戻る', 'ghost')}${second
+      ? button('card-select', 'カード選びへ進む', 'primary')
+      : button('card-discard', '次の説明へ', 'primary')}</div>
   </section>${dock('STEP 02　カード選択の説明')}`;
 }
-function question() {
-  if (page === 9 && storyStage === 'intro') return cardIntro();
+function question(entering) {
+  if (page === 5 && storyStage !== 'select') return cardIntro();
   const current = state.answers[page - 1];
-  if (page <= 8) {
+  if (page <= 4) {
     const q = DATA.QUESTIONS[page - 1];
     const labels = ['Aに近い', 'どちらかと\nいえばA', 'どちらかと\nいえばB', 'Bに近い'];
     const selected = pendingScaleChoice ?? current;
@@ -426,18 +423,21 @@ function question() {
       <div class="scale-nav">${button('back', '戻る', 'ghost')}${reviewing ? button('result', '結果画面へ戻る', 'ghost') : ''}</div>
       </section>${dock('STEP 01　A/B比較')}`;
   }
-  const q = DATA.CARDS[page - 9];
+  const q = DATA.CARDS[page - 5];
   const { keep, drop } = current || {};
   const count = Number(validChoice(keep)) + Number(validChoice(drop));
-  const guide = count === 2 ? 'これでよければ「次へ」を押してくださいね。'
-    : validChoice(keep) ? '②『１枚捨てなくてはならない』ので選んでください。'
-    : '① 1枚選んでくださいね';
-  return `<section class="panel" aria-label="${esc(q.title)}"><div class="card-question">${dialogue('refrem', q.title)}</div>
-    <div class="choices card-choices" role="group" aria-label="${esc(guide)}">${q.options.map(([, label], i) => {
-      const mark = keep === i ? '手に取る' : drop === i ? '捨てる' : '';
+  const guidance = ['① 1枚選んでくださいね', '手放すカードを1枚選んでください。', 'これでよければ「次へ」を押してくださいね。'];
+  const step = count === 2 ? 3 : validChoice(keep) ? 2 : count;
+  const guide = guidance[Math.max(0, step - 1)];
+  const typing = entering && step === 0;
+  const lines = [dialogue('refrem', q.title, { typing }), ...guidance.map(line => dialogue('haruka', line))];
+  return `<section class="panel" aria-label="${esc(q.title)}"><div class="card-question card-question-stages" aria-live="polite">
+      ${lines.map((line, index) => `<div${index === step ? '' : ' aria-hidden="true"'}>${line}</div>`).join('')}
+    </div>
+    <div class="choices card-choices${typing ? ' wait-for-dialogue' : ''}" ${typing ? `style="--character-count:${Array.from(q.title).length}"` : ''} role="group" aria-label="${esc(guide)}">${q.options.map(([, label], i) => {
+      const mark = keep === i ? '手に取る' : drop === i ? '手放す' : '';
       return `<button type="button" class="choice${mark && i === lastSelectedCard ? ' is-front' : ''}" data-choice="${i}" data-card-role="${mark}" aria-pressed="${Boolean(mark)}">${mark ? `<span class="card-badge">${mark}</span>` : ''}<strong>${esc(label)}</strong></button>`;
     }).join('')}</div>
-    <div class="card-guide" role="status">${dialogue('haruka', guide)}</div>
     ${navigation(count === 2)}</section>${dock('STEP 02　カード選択', count)}`;
 }
 function storyIntro() {
@@ -454,48 +454,45 @@ function storyIntro() {
   </section>${dock('STEP 03　場面説明')}`;
 }
 function story() {
-  const positive = page === 15;
-  if (positive && storyStage === 'intro') return storyIntro();
-  const { plus: recommended, minus } = candidates();
+  if (storyStage === 'intro') return storyIntro();
+  const { candidates: recommended } = candidates();
   const expanded = state.expandedAnchors || state.plus.some(key => !recommended.includes(key));
-  const options = positive
-    ? [...recommended, ...(expanded ? COLORS.anchors.filter(key => !recommended.includes(key)) : [])]
-    : minus;
-  const quotes = positive ? DATA.ANCHOR_STORY_REACTIONS : DATA.ANCHOR_MINUS_REACTIONS;
-  return `<section class="panel"><p class="eyebrow">辺境の町づくり · シーン ${positive ? 1 : 2}</p>
-    <h1>${positive ? '「わかる」と思う言葉を2つ' : '「絶対こうは思わない」言葉を1つ'}</h1>
-    ${positive ? dialogue('haruka', '「わかる」「自分もそう感じる」と思った順に、仲間の言葉を2つ選んでください。') :
-      dialogue('haruka', '教えてくれてありがとう！\nほかに、こんなことを言ってる人もいたよ。') +
-      '<p>「自分は絶対こうは思わない」「この働き方はごめんだ」と一番強く感じる言葉を1つ選んでください。</p>'}
-    <div class="choices story-choices">${options.map(k => {
-      const selected = positive ? state.plus.includes(k) : state.minus === k;
-      const mark = selected ? (positive ? ['①', '②'][state.plus.indexOf(k)] : '✕') : '';
-      return `<button type="button" class="choice story-option${positive ? '' : ' story-minus'}" data-choice="${k}" aria-pressed="${selected}">
-        <span class="story-portrait"><img src="./img/${state.storyImages[k]}.jpg" alt="">${mark ? `<b aria-hidden="true">${mark}</b>` : ''}</span>
-        <span class="story-quote">${esc(quotes[k].quote)}${positive && mark ? `<span class="sr-only">選択順 ${mark}</span>` : ''}</span>
-      </button>`;
+  const others = COLORS.anchors.filter(key => !recommended.includes(key));
+  const options = expanded ? [...recommended, ...others] : recommended;
+  return `<section class="panel"><h1>「わかる」と思う言葉を2つ</h1>
+    ${dialogue('haruka', '「わかる」「自分もそう感じる」と思う仲間の言葉を2つ選んでください。')}
+    <h2>回答から浮かんだ錨の候補</h2>
+    <div class="choices story-choices">${options.map((key, index) => {
+      const selected = state.plus.includes(key);
+      return `${index === recommended.length ? '<h2>ほかの錨の言葉</h2>' : ''}
+        <button type="button" class="choice story-option" data-choice="${key}" aria-pressed="${selected}">
+        <span class="story-portrait"><img src="./img/${state.storyImages[key]}.jpg" alt="">${selected ? '<b aria-hidden="true">◆</b>' : ''}</span>
+        <span class="story-quote">${esc(DATA.ANCHOR_STORY_REACTIONS[key].quote)}</span></button>`;
     }).join('')}</div>
-    ${positive && !expanded ? button('more-anchors', 'ほかの錨の言葉も見る', 'ghost') : ''}
-    ${navigation(positive ? state.plus.length === 2 : Boolean(state.minus))}</section>
-    ${dock('STEP 03　町づくりの物語', positive ? state.plus.length : undefined)}`;
+    ${!expanded && others.length ? button('more-anchors', 'ほかの錨の言葉も見る', 'ghost') : ''}
+    ${navigation(state.plus.length === 2)}</section>${dock('STEP 03　錨を選ぶ', state.plus.length)}`;
 }
+const rankLabels = ['まず、', '次に、', '加えて、', '最後に、'];
 function modeQuestion() {
-  const key = modeSceneKeys()[page - 16];
+  const key = modeSceneKeys()[sceneIndex()];
   const scene = DATA.MODE_SCENES[key];
-  const { order, picks } = modeSceneState(key);
-  const guide = picks.length === 2 ? 'これでよければ「次へ」を押してくださいね。'
-    : picks.length === 1 ? '② 次に自然にしそうなカードを1枚選んでください。'
-    : '① いちばん自然にしそうなカードを1枚選んでください。';
-  return `<section class="panel" aria-label="関わり方を選ぶ">
-    <div class="card-question">${dialogue('refrem', scene.prompt)}</div>
-    <div class="choices card-choices" role="group" aria-label="自然にしそうな動きを順に2枚選ぶ">${order.map((mode, index) => {
-      const rank = picks.indexOf(mode);
-      const mark = rank < 0 ? '' : `${rank + 1}番目`;
-      return `<button type="button" class="choice" data-choice="${index}" data-card-role="${mark}" aria-pressed="${rank >= 0}">
-        ${mark ? `<span class="card-badge">${mark}</span>` : ''}<strong>${esc(scene.options[mode])}</strong></button>`;
-    }).join('')}</div>
-    <div class="card-guide" role="status">${dialogue('haruka', guide)}</div>
-    ${navigation(picks.length === 2)}</section>${dock('STEP 03　関わり方', picks.length)}`;
+  return `<section class="panel rank-panel" aria-labelledby="ranking-title">
+    ${['EC', 'GM'].includes(key) ? `<div id="ranking-title" class="rank-scene-intro" tabindex="-1">${dialogue('refrem', scene.prompt + '\n\nこの場面で、おぬしは何を一番大切にしたいかの？', { examples: ['', ''] })}</div>`
+      : `<h1 id="ranking-title" tabindex="-1">${esc(scene.title)}</h1>
+        ${dialogue('refrem', scene.prompt + '\n\nこの場面で、おぬしは何をいちばん大切にしたいかの？ 大切にしたい行動ほど、上に置いてみるのじゃ。')}`}
+    <div id="rank-instructions">${dialogue('haruka', 'あなたが「こうだ」と思う並び順にしてくださいね。')}</div>
+    <ol class="rank-list" aria-describedby="rank-instructions">${sceneOrder().map((mode, index) => `
+      <li class="rank-row" data-rank-row="${index}">
+        <span class="rank-number">${rankLabels[index]}</span>
+        <div class="rank-card" data-rank-drag="${index}">
+          <span class="rank-grip" aria-hidden="true">⠿</span>
+          <button class="rank-select" type="button" data-rank-select="${index}" aria-pressed="${selectedRank === index}">${esc(scene.options[mode]).replace('、', '、<br>')}</button>
+        </div>
+        ${selectedRank !== null && selectedRank !== index ? `<button type="button" class="rank-place ghost" data-rank-place="${index}" aria-label="${index + 1}位に置く">ここに置く</button>` : ''}
+      </li>`).join('')}</ol>
+    <p class="sr-only" aria-live="polite">${esc(rankNotice)}</p>
+    <div class="nav">${button('back', '戻る', 'ghost')}${button('confirm-ranking', 'この順番で決める', 'primary')}</div>
+  </section>${dock('STEP 04　行動を並べる')}`;
 }
 function resultData() {
   const scores = COLORS.anchorResult(state.answers, state.tieOrder);
@@ -507,10 +504,9 @@ function resultData() {
   };
   const generated = `私は、働くうえで、${state.plus.map(key => values[key]).join('と、')}を大切にしたい。`;
   const scenes = modeSceneKeys().map(key => ({
-    ...DATA.MODE_SCENES[key], picks: state.modeScenes[key].picks
+    ...DATA.MODE_SCENES[key], ranking: state.modeScenes[key]
   }));
-  const modes = COLORS.scoreResponseModes(state.answers, scenes.map(scene => scene.picks), sceneModeWeight)
-    .sort((a, b) => b.share - a.share);
+  const modes = COLORS.scoreModes(scenes.map(scene => scene.ranking));
   return { ...scores, scenes, modes, declaration: state.declaration || generated };
 }
 const safeUrl = value => {
@@ -544,102 +540,85 @@ function anchorGuide() {
     <form method="dialog"><button class="ghost">閉じる</button></form>
   </dialog>`;
 }
+function candidateLabel(result, key) {
+  const tied = COLORS.anchors.filter(anchor => result.net[anchor] === result.net[key]).length > 1;
+  return `${tied ? '同率' : ''}${result.ranks[key]}位　${DATA.ANCHORS[key].name}（${result.net[key]}点）`;
+}
 function renderModeBars(modes) {
   return modes.map(mode => `<div>
-    <div class="mode-label"><b style="--mode-color:${mode.color}">${mode.name}(${mode.key})</b><span>${mode.desc}</span></div>
-    <div class="track" aria-hidden="true"><i style="width:${mode.share}%;background:${mode.color}"></i></div>
+    <div class="mode-label"><b style="--mode-color:${mode.color}">${mode.name}(${mode.key})</b><span>${mode.desc}</span><strong>${mode.points} / 12点</strong></div>
+    <div class="track" aria-hidden="true"><i style="width:${mode.width}%;background:${mode.color}"></i></div>
   </div>`).join('');
 }
 function result() {
   const r = resultData();
-  const rejected = DATA.ANCHOR_MINUS_REACTIONS[state.minus];
   return `<article class="panel report"><section class="report-summary">
-    <p class="eyebrow">YOUR CAREER ANCHOR</p>
-    ${dialogue('refrem', 'ふむ……見えたぞ。ここに並ぶ三つは、お主の回答から浮かんだ錨の候補じゃ。', { rubyAnchor: true })}
-    <section class="anchor-candidates"><h2>心の錨（キャリアアンカー）</h2>
-      ${button('anchor-guide', 'キャリアアンカーとは？ 8つの錨を見る', 'top-info-link')}
-      <div class="anchor-candidate-cards" role="group" aria-label="アンカー候補のカード" tabindex="0">
-      ${r.top3.map((key, i) => `<button type="button" class="card anchor-result-card" data-action="zoom-anchor" aria-pressed="false"><span class="anchor-result-title">${['Ⅰ', 'Ⅱ', 'Ⅲ'][i]}　${esc(DATA.ANCHORS[key].name)}</span><span class="anchor-catch">「${esc(DATA.ANCHORS[key].short)}」</span><span>${esc(DATA.ANCHOR_DESCRIPTIONS[key].strength)}</span></button>`).join('')}
-      </div>
-    </section>
-    <section class="report-modes" aria-label="RIESM™の4モード">
-      <p>${modeExplanation.replace(modeGuideLabel, `<a href="${modeGuidePath}" target="_blank" rel="noopener">${modeGuideLabel}</a>`)}</p>
-      <div class="palette" id="result-mode-bars">${renderModeBars(r.modes)}</div>
-    </section>
-    ${tuneModes ? `<div class="mode-tuning export-actions">
-      <label for="scene-mode-weight">開発用：Q16〜18の配点枠</label>
-      <input id="scene-mode-weight" type="range" min="0" max="100" step="1" value="${sceneModeWeight}">
-      <output id="mode-weight-label" for="scene-mode-weight">Q16〜18 ${sceneModeWeight}% ／ Q1〜14 ${100 - sceneModeWeight}%</output>
-      <p>配点枠の比率です。手がかりがない回答は加点しないため、実際の寄与は異なります。初期値は60%です。</p>
-    </div>` : ''}
-    ${dialogue('refrem', modeReflection).replace(naturalBalanceLabel, `<a href="../rm/index.html" target="_blank" rel="noopener">${naturalBalanceLabel}</a>`)}
-    <h1>私の心の錨</h1>
-    ${dialogue('haruka', 'あなたが共感した二つの言葉から、「私の心の錨」をまとめてみました。しっくりくる言い方があったら、「自分の言葉に整える」で書き換えてみてくださいね。', { rubyAnchor: true })}
-    <div class="parchment declaration">${esc(r.declaration)}</div>
-    ${state.declaration ? '<p class="edited-label">自分の言葉に整えました</p>' : ''}
-    ${editing ? `<form id="declaration-editor"><label for="declaration">自分の言葉で書く</label><textarea id="declaration" maxlength="1000" required>${esc(r.declaration)}</textarea><div class="editor-actions"><button class="primary">保存する</button>${button('reset-edit', '元の文章に戻す', 'ghost')}${button('cancel-edit', 'キャンセル', 'ghost')}</div></form>` :
-      button('edit', '自分の言葉に整える', 'ghost')}
-    <div class="export-actions">${button('png', '画像で保存', 'primary')}${button('copy', '結果をコピー', 'ghost')}${button('print', 'PDF保存 / 印刷', 'ghost')}</div>
-    <section class="card"><h2>私が共感した2つの言葉</h2>
+    <section class="card"><h1>私が選んだ2つの錨</h1>
       ${state.plus.map(key => `<blockquote><strong>${esc(DATA.ANCHORS[key].name)}</strong><p>${esc(DATA.ANCHOR_STORY_REACTIONS[key].quote)}</p></blockquote>`).join('')}
       <p>${resonancePrompt}</p>
     </section>
+    <section class="anchor-candidates"><h2>回答から浮かんだ錨の候補</h2>
+      ${button('anchor-guide', 'キャリアアンカーとは？ 8つの錨を見る', 'top-info-link')}
+      <div class="anchor-candidate-cards" role="group" aria-label="アンカー候補のカード">
+      ${r.candidates.map(key => `<button type="button" class="card anchor-result-card" data-action="zoom-anchor" aria-pressed="false"><span class="anchor-result-title">${candidateLabel(r, key)}</span><span class="anchor-catch">「${esc(DATA.ANCHORS[key].short)}」</span><span>${esc(DATA.ANCHOR_DESCRIPTIONS[key].strength)}</span></button>`).join('')}
+      </div>
+    </section>
+    <section class="report-modes" aria-labelledby="report-mode-title">
+      <h2 id="report-mode-title">今回の4場面で、あなたが優先したこと</h2>
+      <p>${modeExplanation} <a href="${modeGuidePath}" target="_blank" rel="noopener">${modeGuideLabel}</a></p>
+      <div class="palette">${renderModeBars(r.modes)}</div>
+    </section>
     </section>
     <section class="report-detail">
-    ${dialogue('refrem', sceneReflection)}
-    <section class="card"><h2>おぬしが選んだ関わり方</h2>
-      ${r.scenes.map(scene => `<h3>◆ ${esc(scene.title)}</h3><ol>${scene.picks.map(key => `<li>${esc(scene.options[key])}</li>`).join('')}</ol>`).join('')}
+    <section class="card"><h2>場面ごとの振り返り</h2>
+      ${r.scenes.map(scene => `<h3>◆ ${esc(scene.title)}</h3><ol>${scene.ranking.map(key => `<li>${esc(scene.options[key])}</li>`).join('')}</ol>`).join('')}
     </section>
-    ${dialogue('haruka', reflection)}
-    <section class="card"><h2>違和感があった言葉</h2><blockquote>${esc(rejected.quote)}</blockquote></section>
+    ${dialogue('refrem', sceneReflection)}
+    <h2>私の心の錨</h2>
+    <div class="parchment declaration">${esc(r.declaration)}</div>
+    ${editing ? `<form id="declaration-editor"><label for="declaration">自分の言葉で書く</label><textarea id="declaration" maxlength="1000" required>${esc(r.declaration)}</textarea><div class="editor-actions"><button class="primary">保存する</button>${button('reset-edit', '元の文章に戻す', 'ghost')}${button('cancel-edit', 'キャンセル', 'ghost')}</div></form>` :
+      button('edit', '自分の言葉に整える', 'ghost')}
+    <div class="export-actions">${button('png', '画像で保存', 'primary')}${button('copy', '結果をコピー', 'ghost')}${button('print', 'PDF保存 / 印刷', 'ghost')}</div>
     ${consultation()}${siteFooter()}
     <div class="export-actions">${button('review', '回答を見直す', 'ghost')}${button('start', '最初からやり直す', 'ghost')}</div></section></article>
     ${anchorGuide()}${dock('結果')}`;
 }
-function render() {
+function render(entering = false) {
   document.body.dataset.theme = pendingThemeChoice || state.uiTheme;
   document.body.classList.toggle('has-dock', page > 0 && !themeChoosing);
-  app.innerHTML = themeChoosing ? themePicker() : page === 0 ? top() : page <= 14 ? question() : page === 15 || page === 19 ? story() : page <= 18 ? modeQuestion() : result();
+  app.innerHTML = themeChoosing ? themePicker() : page === 0 ? top() : page <= 8 ? question(entering) : page === 9 ? story() : page <= 13 ? modeQuestion() : result();
 }
 function choose(value) {
-  if (page <= 14) {
+  let previousTransform;
+  if (page >= 5 && page <= 8) {
     const choice = Number(value);
-    if (page <= 8) {
-      if (state.answers[page - 1] === choice) return;
-      state.answers[page - 1] = choice;
-    } else {
-      const answer = { keep: null, drop: null, ...state.answers[page - 1] };
-      if (answer.keep === choice) answer.keep = null;
-      else if (answer.drop === choice) answer.drop = null;
-      else if (answer.keep === null) answer.keep = choice;
-      else if (answer.drop === null) answer.drop = choice;
-      else return;
-      state.answers[page - 1] = answer;
-      lastSelectedCard = answer.keep === choice || answer.drop === choice ? choice : null;
+    const answer = { keep: null, drop: null, ...state.answers[page - 1] };
+    if (answer.keep === choice) answer.keep = null;
+    else if (answer.drop === choice) answer.drop = null;
+    else if (answer.keep === null) answer.keep = choice;
+    else if (answer.drop === null) answer.drop = choice;
+    else return;
+    const previousCard = app.querySelector(`[data-choice="${choice}"]`);
+    if (previousCard && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      previousTransform = getComputedStyle(previousCard).transform;
     }
-    const eligible = candidates();
-    if (!eligible.minus.includes(state.minus)) state.minus = '';
-  } else if (page === 15) {
+    state.answers[page - 1] = answer;
+    lastSelectedCard = answer.keep === choice || answer.drop === choice ? choice : null;
+  } else if (page === 9) {
     if (!COLORS.anchors.includes(value)) return;
     if (state.plus.includes(value)) state.plus = state.plus.filter(k => k !== value);
     else if (state.plus.length < 2) state.plus.push(value);
     else return notify('選べるのは2つまでです。');
-  } else if (page <= 18) {
-    const { order, picks } = modeSceneState(modeSceneKeys()[page - 16]);
-    const mode = order[Number(value)];
-    if (!mode) return;
-    const index = picks.indexOf(mode);
-    if (index >= 0) picks.splice(index, 1);
-    else if (picks.length < 2) picks.push(mode);
-    else return notify('選び直すときは、選んだカードをもう一度押してください。');
-  } else if (page === 19) {
-    if (state.minus === value) return;
-    state.minus = value;
-  }
+  } else return;
   if (reviewing) state.resume = firstIncomplete();
   save();
   render();
-  app.querySelector(`[data-choice="${value}"]`)?.focus({ preventScroll: true });
+  const card = app.querySelector(`[data-choice="${value}"]`);
+  if (card && previousTransform) {
+    card.animate([{ transform: previousTransform }, { transform: getComputedStyle(card).transform }],
+      { duration: 200, easing: 'ease-out' });
+  }
+  card?.focus({ preventScroll: true });
 }
 function chooseScale(value) {
   const choice = Number(value);
@@ -650,7 +629,8 @@ function chooseScale(value) {
     return;
   }
   pendingScaleChoice = null;
-  choose(value);
+  state.answers[page - 1] = choice;
+  save();
   turnPage(page + 1);
 }
 function chooseTheme(value) {
@@ -679,8 +659,7 @@ function print() {
 async function copy() {
   const c = CONTACT_CONFIG;
   const body = app.querySelector('.report').innerText;
-  const modeShares = resultData().modes.map(mode => `${mode.name}(${mode.key}) ${mode.share.toFixed(1)}%`).join(' / ');
-  const text = [body.replace(/自分の言葉に整える|画像で保存|結果をコピー|PDF保存 \/ 印刷|回答を見直す|最初からやり直す/g, ''), modeShares, c.consultationUrl, c.profileUrl].filter(Boolean).join('\n');
+  const text = [body.replace(/自分の言葉に整える|画像で保存|結果をコピー|PDF保存 \/ 印刷|回答を見直す|最初からやり直す/g, ''), c.consultationUrl, c.profileUrl].filter(Boolean).join('\n');
   try { await navigator.clipboard.writeText(text); notify('結果をコピーしました。'); }
   catch {
     const area = document.createElement('textarea');
@@ -719,27 +698,24 @@ async function saveImage() {
     const declaration = wrap(r.declaration, proseFont, available - 48);
     const wrapSection = lines => lines.flatMap(line => wrap(line, smallFont, available - 48));
     const candidateLines = wrapSection([
-      '心の錨（キャリアアンカー）',
-      ...r.top3.flatMap((key, i) => [`${['Ⅰ', 'Ⅱ', 'Ⅲ'][i]}　${DATA.ANCHORS[key].name}`, DATA.ANCHOR_DESCRIPTIONS[key].strength])
+      '回答から浮かんだ錨の候補',
+      ...r.candidates.flatMap(key => [candidateLabel(r, key), DATA.ANCHOR_DESCRIPTIONS[key].strength])
     ]);
     const candidateHeight = candidateLines.length * 34 + 40;
     const resonance = wrapSection([
-      '私が共感した2つの言葉',
+      '私が選んだ2つの錨',
       ...state.plus.flatMap(key => [DATA.ANCHORS[key].name, DATA.ANCHOR_STORY_REACTIONS[key].quote]),
       resonancePrompt
     ]);
     const caution = wrapSection([
-      `リフレム　${sceneReflection}`,
-      'おぬしが選んだ関わり方',
-      ...r.scenes.flatMap(scene => [`◆ ${scene.title}`, ...scene.picks.map((key, j) => `${j + 1}番目　${scene.options[key]}`)]),
-      '',
-      `ハルカ　${reflection}`,
-      '違和感があった言葉', DATA.ANCHOR_MINUS_REACTIONS[state.minus].quote
+      '場面ごとの振り返り',
+      ...r.scenes.flatMap(scene => [`◆ ${scene.title}`, ...scene.ranking.map((key, j) => `${j + 1}番目　${scene.options[key]}`)]),
+      sceneReflection
     ]);
     const declarationHeight = declaration.length * 48 + 48;
     const resonanceHeight = resonance.length * 34 + 40;
     const cautionHeight = caution.length * 34 + 40;
-    const modeNotes = wrap(modeExplanation, smallFont, available);
+    const modeNotes = wrap('今回の4場面で、あなたが優先したこと\n' + modeExplanation, smallFont, available);
     canvas.width = width;
     canvas.height = 860 + candidateHeight + declarationHeight + resonanceHeight + cautionHeight + modeNotes.length * 34;
 
@@ -770,32 +746,32 @@ async function saveImage() {
     }
     drawText('RIESM™ CAREER ANCHOR', inset, 68, '700 23px "Noto Sans JP", sans-serif', '#f2cb80');
     let y = 110;
+    card(y, resonanceHeight, '#292016', '#a4824b');
+    resonance.forEach((line, i) => drawText(line, inset + 24, y + 20 + i * 34, smallFont, '#fff2d0'));
+    y += resonanceHeight + 38;
     card(y, candidateHeight, '#292016', '#a4824b');
     candidateLines.forEach((line, i) => drawText(line, inset + 24, y + 20 + i * 34, smallFont, '#fff2d0'));
     y += candidateHeight + 38;
     modeNotes.forEach(line => { drawText(line, inset, y, smallFont, '#e8dac5'); y += 34; });
     y += 12;
     for (const mode of r.modes) {
-      drawText(`${mode.name}(${mode.key})`, inset, y, anchorsFont, mode.color);
+      drawText(`${mode.name}(${mode.key}) ${mode.points} / 12点`, inset, y, anchorsFont, mode.color);
       drawText(mode.desc, inset + 390, y + 5, smallFont, '#e8dac5');
       ctx.fillStyle = '#403125';
       ctx.fillRect(inset, y + 40, available, 15);
       ctx.fillStyle = mode.color;
-      ctx.fillRect(inset, y + 40, available * mode.share / 100, 15);
+      ctx.fillRect(inset, y + 40, available * mode.width / 100, 15);
       y += 77;
     }
     y += 16;
+    card(y, cautionHeight, '#1a130e', '#a4824b');
+    caution.forEach((line, index) => drawText(line, inset + 24, y + 20 + 34 * index, smallFont, '#e8dac5'));
+    y += cautionHeight + 24;
     drawText('私の心の錨', inset, y, '700 42px DotGothic16, sans-serif', '#fff2d0');
     y += 56;
     card(y, declarationHeight, '#e9cd96', '#bd9757');
     declaration.forEach((line, index) => drawText(line, inset + 24, y + 24 + 48 * index, proseFont, '#302016'));
     y += declarationHeight + 30;
-    card(y, resonanceHeight, '#292016', '#a4824b');
-    resonance.forEach((line, i) => drawText(line, inset + 24, y + 20 + i * 34, smallFont, '#fff2d0'));
-    y += resonanceHeight + 38;
-    card(y, cautionHeight, '#1a130e', '#a4824b');
-    caution.forEach((line, index) => drawText(line, inset + 24, y + 20 + 34 * index, smallFont, '#e8dac5'));
-    y += cautionHeight + 24;
     drawText(title, inset, y, smallFont, '#f2cb80');
     drawText('© ninin consulting & counseling LLC.　' + NININ_HOME_URL, inset, y + 40, smallFont, '#e8dac5');
     const blob = await new Promise(resolve => canvas.toBlob(resolve));
@@ -807,13 +783,145 @@ async function saveImage() {
     setTimeout(() => URL.revokeObjectURL(href), 3000);
   } catch { notify('画像を作成できませんでした。'); }
 }
-app.addEventListener('input', event => {
-  if (!tuneModes || event.target.id !== 'scene-mode-weight') return;
-  sceneModeWeight = Number(event.target.value);
-  app.querySelector('#mode-weight-label').textContent =
-    `Q16〜18 ${sceneModeWeight}% ／ Q1〜14 ${100 - sceneModeWeight}%`;
-  app.querySelector('#result-mode-bars').innerHTML = renderModeBars(resultData().modes);
+let rankDrag = null;
+function cancelRankDrag() {
+  rankDrag?.floating?.remove();
+  clearTimeout(rankDrag?.timer);
+  clearInterval(rankDrag?.scrollTimer);
+  app.querySelector('.rank-drop-target')?.classList.remove('rank-drop-target');
+  app.querySelector('.rank-dragging')?.classList.remove('rank-dragging');
+  rankDrag = null;
+}
+function rankTarget(x, y) {
+  const rows = [...app.querySelectorAll('[data-rank-row]')];
+  const list = app.querySelector('.rank-list')?.getBoundingClientRect();
+  if (!list || x < list.left - 24 || x > list.right + 24) return null;
+  const index = rows.findIndex(row => y < row.getBoundingClientRect().bottom);
+  return index < 0 ? rows.length - 1 : index;
+}
+function showRankTarget(to) {
+  const current = app.querySelector('.rank-drop-target');
+  const row = to !== null && to !== rankDrag.from
+    ? app.querySelector(`[data-rank-row="${to}"]`) : null;
+  if (current === row) return;
+  current?.classList.remove('rank-drop-target');
+  if (row) {
+    row.dataset.rankEdge = to < rankDrag.from ? 'before' : 'after';
+    row.classList.add('rank-drop-target');
+  }
+}
+function moveRanking(from, to) {
+  if (!validChoice(from) || !validChoice(to) || from === to) return;
+  const key = modeSceneKeys()[sceneIndex()];
+  const order = sceneOrder();
+  const next = COLORS.moveRankedCard(order, from, to);
+  const shouldSlide = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const previousTops = shouldSlide
+    ? [...app.querySelectorAll('.rank-list .rank-card')].map(card => card.getBoundingClientRect().top)
+    : [];
+  state.drafts[key] = next;
+  selectedRank = null;
+  rankNotice = `${from + 1}位のカードを${to + 1}位に移しました。`;
+  save();
+  render();
+  if (shouldSlide) {
+    const cards = [...app.querySelectorAll('.rank-list .rank-card')];
+    const distances = cards.map((card, index) => previousTops[order.indexOf(next[index])] - card.getBoundingClientRect().top);
+    cards.forEach((card, index) => {
+      if (index !== to && order[index] !== next[index]) {
+        card.animate([{ translate: '0 ' + distances[index] + 'px' }, { translate: '0 0' }],
+          { duration: 250, easing: 'ease-out' });
+      }
+    });
+  }
+  app.querySelector(`[data-rank-select="${to}"]`)?.focus({ preventScroll: true });
+}
+function beginRankDrag(card, x, y) {
+  cancelRankDrag();
+  return rankDrag = { card, from: Number(card.dataset.rankDrag), startX: x, startY: y };
+}
+function liftRankCard() {
+  const drag = rankDrag;
+  const rect = drag.card.getBoundingClientRect();
+  const floating = drag.card.cloneNode(true);
+  floating.classList.add('rank-floating');
+  floating.inert = true;
+  floating.setAttribute('aria-hidden', 'true');
+  Object.assign(floating.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px' });
+  document.body.append(floating);
+  drag.card.classList.add('rank-dragging');
+  drag.floating = floating;
+  drag.scrollTimer = setInterval(scrollRankDrag, 30);
+}
+function followRankPointer(x, y) {
+  rankDrag.point = { x, y };
+  rankDrag.floating.style.translate = '0 ' + (y - rankDrag.startY) + 'px';
+  showRankTarget(rankTarget(x, y));
+}
+function finishRankDrag(x, y) {
+  const { from, floating } = rankDrag;
+  const to = rankTarget(x, y);
+  cancelRankDrag();
+  if (floating) moveRanking(from, to);
+}
+app.addEventListener('pointerdown', event => {
+  const card = event.target.closest('[data-rank-drag]');
+  if (!card || event.pointerType === 'touch' || !event.isPrimary || event.button !== 0) return;
+  event.target.setPointerCapture(event.pointerId);
+  beginRankDrag(card, event.clientX, event.clientY).pointerId = event.pointerId;
 });
+app.addEventListener('pointermove', event => {
+  if (!rankDrag || rankDrag.pointerId !== event.pointerId) return;
+  if (!rankDrag.floating) {
+    if (Math.abs(event.clientY - rankDrag.startY) <= 8) return;
+    liftRankCard();
+  }
+  followRankPointer(event.clientX, event.clientY);
+});
+app.addEventListener('pointerup', event => {
+  if (rankDrag?.pointerId === event.pointerId) finishRankDrag(event.clientX, event.clientY);
+});
+app.addEventListener('pointercancel', event => {
+  if (rankDrag?.pointerId === event.pointerId) cancelRankDrag();
+});
+app.addEventListener('touchstart', event => {
+  const card = event.target.closest('[data-rank-drag]');
+  if (event.touches.length !== 1) { cancelRankDrag(); return; }
+  if (!card) return;
+  const touch = event.changedTouches[0];
+  const drag = beginRankDrag(card, touch.clientX, touch.clientY);
+  drag.touchId = touch.identifier;
+  drag.timer = setTimeout(liftRankCard, 260);
+}, { passive: true });
+app.addEventListener('touchmove', event => {
+  const touch = Array.from(event.changedTouches).find(item => item.identifier === rankDrag?.touchId);
+  if (!touch) return;
+  if (!rankDrag.floating) {
+    if (Math.hypot(touch.clientX - rankDrag.startX, touch.clientY - rankDrag.startY) > 8) cancelRankDrag();
+    return;
+  }
+  if (!event.cancelable) { cancelRankDrag(); return; }
+  event.preventDefault();
+  followRankPointer(touch.clientX, touch.clientY);
+}, { passive: false });
+app.addEventListener('touchend', event => {
+  const touch = Array.from(event.changedTouches).find(item => item.identifier === rankDrag?.touchId);
+  if (!touch) return;
+  if (rankDrag.floating && event.cancelable) event.preventDefault();
+  finishRankDrag(touch.clientX, touch.clientY);
+});
+app.addEventListener('touchcancel', cancelRankDrag);
+app.addEventListener('contextmenu', event => {
+  if (event.target.closest('[data-rank-drag]')) event.preventDefault();
+});
+function scrollRankDrag() {
+  if (!rankDrag?.point) return;
+  const { x, y } = rankDrag.point;
+  const direction = y < 70 ? -1 : y > window.innerHeight - 100 ? 1 : 0;
+  if (!direction) return;
+  window.scrollBy(0, direction * 16);
+  showRankTarget(rankTarget(x, y));
+}
 app.addEventListener('submit', event => {
   if (event.target.id !== 'declaration-editor') return;
   event.preventDefault();
@@ -823,6 +931,17 @@ app.addEventListener('submit', event => {
 app.addEventListener('click', event => {
   const target = event.target.closest('button');
   if (!target) return;
+  if (target.hasAttribute('data-rank-select')) {
+    const index = Number(target.dataset.rankSelect);
+    selectedRank = selectedRank === index ? null : index;
+    render();
+    app.querySelector(`[data-rank-select="${index}"]`)?.focus({ preventScroll: true });
+    return;
+  }
+  if (target.hasAttribute('data-rank-place')) {
+    moveRanking(selectedRank, Number(target.dataset.rankPlace));
+    return;
+  }
   if (target.hasAttribute('data-theme-choice')) return chooseTheme(target.dataset.themeChoice);
   if (target.hasAttribute('data-scale-choice')) return chooseScale(target.dataset.scaleChoice);
   if (target.hasAttribute('data-choice')) return choose(target.dataset.choice);
@@ -840,7 +959,9 @@ app.addEventListener('click', event => {
     case 'skip-guide': {
       if (state.resume > 0 && !window.confirm('保存済みの回答を消して最初から始めますか？')) return;
       const theme = state.uiTheme;
+      const declaration = state.resume === 0 ? state.declaration : '';
       state = fresh();
+      state.declaration = declaration;
       reviewing = false;
       if (target.dataset.action === 'skip-guide') {
         state.uiTheme = theme;
@@ -855,21 +976,39 @@ app.addEventListener('click', event => {
       state.expandedAnchors = true;
       save();
       render();
-      app.querySelector('.story-choices [data-choice]:nth-child(4)')?.focus();
+      app.querySelector('.story-choices h2 + [data-choice]')?.focus();
       break;
-    case 'story-select': turnPage(15, 'select'); break;
-    case 'card-select': turnPage(9, 'select'); break;
+    case 'story-select': turnPage(9, 'select'); break;
+    case 'card-discard': turnPage(5, 'card-discard'); break;
+    case 'card-select': turnPage(5, 'select'); break;
     case 'back':
-      if ((page === 9 || page === 15) && storyStage === 'select') go(page, false, 'intro');
-      else if (page === 10) go(9, false, 'select');
-      else if (page === 16) go(15, false, 'select');
+      if (page === 5 && storyStage === 'select') go(5, false, 'card-discard');
+      else if (page === 5 && storyStage === 'card-discard') go(5, false, 'intro');
+      else if (page === 9 && storyStage === 'select') go(9, false, 'intro');
+      else if (page === 6 || page === 10) go(page - 1, false, 'select');
       else go(page - 1);
       break;
-    case 'next': turnPage(page + 1); break;
+    case 'next':
+      if (page === 9) {
+        for (const key of COLORS.anchors.filter(key => !state.plus.includes(key))) {
+          delete state.modeScenes[key];
+          delete state.drafts[key];
+        }
+      }
+      turnPage(page + 1);
+      break;
+    case 'confirm-ranking': {
+      const key = modeSceneKeys()[sceneIndex()];
+      state.modeScenes[key] = sceneOrder();
+      delete state.drafts[key];
+      save();
+      turnPage(page + 1);
+      break;
+    }
     case 'review': reviewing = true; go(1); break;
     case 'result': {
       const targetPage = firstIncomplete();
-      reviewing = targetPage < 20;
+      reviewing = targetPage < 14;
       go(targetPage);
       if (reviewing) notify('変更により未回答になった項目を選んでください。');
       break;

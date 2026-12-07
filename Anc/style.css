@@ -70,6 +70,10 @@ button:disabled { cursor: default; opacity: .45; }
 .dialogue.haruka > div { border-color: #d38aa6; background: #4e1e34; }
 .dialogue p, .declaration, .consultation p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 :is(.card-question, .card-guide) .dialogue p { font-size: clamp(1.15rem, 3.5vw, 1.5rem); font-weight: 700; line-height: 1.5; }
+.card-question-stages { display: grid; }
+.card-question-stages > div { grid-area: 1 / 1; display: flow-root; min-width: 0; }
+.card-question-stages > [aria-hidden="true"] { visibility: hidden; pointer-events: none; }
+.card-question-stages .dialogue p { min-block-size: 2lh; }
 .dialogue strong { position: absolute; top: 0; left: 12px; transform: translateY(-50%); padding: 1px 12px; border: 1px solid #ffdf9d; border-radius: 99px; background: #652f18; color: #fff3db; font: 700 .87rem var(--heading); }
 .dialogue.haruka strong { left: auto; right: 12px; background: #742c4d; }
 .choices, .export-actions, .nav { display: grid; gap: 11px; margin: 17px 0; }
@@ -139,10 +143,10 @@ button:disabled { cursor: default; opacity: .45; }
 .choice, .parchment, .card { color: var(--ink); background: var(--paper) url("./img/youhishi.jpg") center / cover; border: 2px solid #a77e47; border-radius: 6px; padding: 14px 16px; overflow-wrap: anywhere; }
 .choice { text-align: left; min-height: 57px; word-break: auto-phrase; }
 .choice span { display: block; margin-top: 6px; }
-.card-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: stretch; padding-block: 20px; isolation: isolate; }
+.card-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(300px, calc(50% - 14px)); margin-inline: auto; gap: 26px 14px; align-items: stretch; padding-block: 20px; isolation: isolate; }
 .card-choices .choice { aspect-ratio: 5 / 7; min-height: 0; display: flex; align-items: flex-start; justify-content: flex-start; padding: 22px 10px 30px; writing-mode: horizontal-tb; text-align: left; font-size: .875rem; line-height: 1.55; word-break: normal; border-radius: 12px; box-shadow: inset 0 0 24px #6c43192b, 0 9px 18px #0007; transition: transform .2s, border-color .2s, box-shadow .2s; }
 .card-choices .choice:hover { box-shadow: inset 0 0 0 3px #fff5ce88, inset 0 0 24px #6c43192b, 0 15px 24px #0008; }
-.card-choices .choice[aria-pressed="true"] { z-index: 1; transform: translateY(20px); border-color: var(--accent); box-shadow: inset 0 0 0 3px #fff0bf, 0 0 18px #f1a24e88, 0 16px 25px #0008; }
+.card-choices .choice[aria-pressed="true"] { z-index: 2; transform: scale(1.15); border-color: var(--accent); box-shadow: inset 0 0 0 3px #fff0bf, 0 0 18px #f1a24e88, 0 16px 25px #0008; }
 .card-choices .choice[aria-pressed="true"] strong::before { content: none; }
 .card-choices .choice { position: relative; min-width: 0; inline-size: 100%; }
 .card-choices .choice::before {
@@ -178,15 +182,15 @@ button:disabled { cursor: default; opacity: .45; }
   pointer-events: none;
 }
 .card-choices .card-badge { position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 6px; background: #65430c; color: #fff3d4; white-space: nowrap; font-size: .82rem; }
-.card-choices .choice[data-card-role="捨てる"] { transform: translateY(-20px); border-color: #8f4638; box-shadow: inset 0 0 0 3px #a35544, 0 8px 16px #0007; }
-.card-choices .choice.is-front { z-index: 2; }
+.card-choices .choice[data-card-role="手放す"] { z-index: 0; transform: scale(.84); border-color: #8f4638; box-shadow: inset 0 0 0 3px #a35544, 0 8px 16px #0007; }
+.card-choices .choice.is-front[data-card-role="手に取る"] { z-index: 3; }
 .card-selection-example {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
   max-width: 236px;
   margin: 6px auto 8px;
-  padding-block: 8px;
+  padding-block: 30px 8px;
 }
 .example-card {
   position: relative;
@@ -198,15 +202,64 @@ button:disabled { cursor: default; opacity: .45; }
   border-radius: 5px;
   background: var(--paper) url("./img/youhishi.jpg") center / cover;
 }
-.example-card[data-mark="手に取る"] { transform: translateY(7px); box-shadow: 0 0 0 2px #ffe1a4; }
-.example-card[data-mark="捨てる"] { transform: translateY(-7px); box-shadow: 0 0 0 2px #a35544; }
-.example-card > span { padding: 1px 3px; border-radius: 3px; background: #65430c; color: #fff3d4; font-size: .625rem; line-height: 1.3; white-space: nowrap; }
-.example-card[data-mark="捨てる"] > span { background: #773d32; }
-.card-choices .choice[data-card-role="捨てる"] .card-badge { background: #773d32; }
+.example-card[data-mark="手に取る"] { transform: scale(1.15); box-shadow: 0 0 0 2px #ffe1a4; }
+.example-card[data-mark="手放す"] { transform: scale(.84); box-shadow: 0 0 0 2px #a35544; }
+.example-card > span {
+  position: absolute;
+  inset-block-start: -22px;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  padding: 2px 5px;
+  border: 1px solid #ffe1a4;
+  border-radius: 5px;
+  background: #65430c;
+  color: #fff3d4;
+  font-size: .625rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.example-card > span::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 4px);
+  border: 4px solid transparent;
+  border-top-color: #ffe1a4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .example-card[data-demo-active="true"] {
+    animation: example-card-depth .72s 1.25s ease-in-out backwards;
+  }
+  .example-card[data-demo-active="true"][data-mark="手放す"] { animation-duration: 1s; }
+  .example-card[data-demo-active="true"]::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    pointer-events: none;
+    animation: example-card-outline 1.48s ease-in-out both;
+  }
+  .example-card[data-demo-active="true"] > span {
+    animation: example-card-label .24s .38s ease-out backwards;
+  }
+}
+@keyframes example-card-outline {
+  0%, 100% { opacity: 0; }
+  22%, 76% { opacity: 1; box-shadow: 0 0 0 2px #fff4c2, 0 0 12px 3px #ffba55; }
+}
+@keyframes example-card-depth {
+  from { transform: scale(1); }
+}
+@keyframes example-card-label {
+  from { opacity: 0; transform: translate(-50%, 4px); }
+}
+.example-card[data-mark="手放す"] > span { background: #773d32; }
+.card-choices .choice[data-card-role="手放す"] .card-badge { background: #773d32; }
 .card-choices .choice[data-card-role="手に取る"], .example-card[data-mark="手に取る"] {
   background-image: linear-gradient(#fff5db40, #fff5db40), url("./img/youhishi.jpg");
 }
-.card-choices .choice[data-card-role="捨てる"], .example-card[data-mark="捨てる"] {
+.card-choices .choice[data-card-role="手放す"], .example-card[data-mark="手放す"] {
   background-image: linear-gradient(#38200e30, #38200e30), url("./img/youhishi.jpg");
 }
 .story-option { display: grid; grid-template-columns: clamp(55px, 17vw, 104px) minmax(0, 1fr); align-items: center; gap: clamp(9px, 2.5vw, 18px); }
@@ -287,9 +340,6 @@ button:disabled { cursor: default; opacity: .45; }
 .mode-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
 .mode-label b { color: color-mix(in srgb, var(--mode-color) 67%, white); }
 .mode-label span { font-size: .86em; }
-.mode-tuning.export-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 14px; border: 1px solid #a87b43; border-radius: 8px; background: #21150ee8; color: #fff4db; }
-.mode-tuning input { width: 100%; accent-color: var(--accent); }
-.mode-tuning p { margin: 0; font-size: .88rem; }
 @media screen {
   .report-modes { margin-block: 14px; padding: 12px 14px; border-radius: 8px; background: rgb(0 0 0 / 32%); color: var(--text); }
   .report-modes > p { margin-top: 0; }
@@ -322,18 +372,12 @@ body[data-theme="parchment"] .panel::after { background: radial-gradient(#f1a24e
   .dock { width: min(666px, calc(100% - 24px)); }
 }
 @media screen and (max-width: 620px) {
-  .choices.card-choices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-    max-width: 316px;
-    margin-inline: auto;
-    gap: 12px;
-  }
+  .choices.card-choices { width: 100%; max-width: 316px; }
 }
 @media screen and (max-width: 540px) {
   .app-shell { padding-top: 12px; }
   .choices:not(.scale, .card-choices) { grid-template-columns: 1fr; }
-  .choices.card-choices { gap: 10px; }
+  .choices.card-choices { column-gap: 10px; }
   .card-choices .choice { padding-inline: 9px; border-radius: 10px; }
   .question-choice { min-height: 84px; padding: 25px 15px 16px; }
   .question-answer { padding-inline: 3px; }
@@ -383,3 +427,61 @@ body[data-theme="parchment"] .panel::after { background: radial-gradient(#f1a24e
   .print-url { display: inline; overflow-wrap: anywhere; }
   .report :is(.dialogue, .card, .reflection, .palette, .declaration, footer) { break-inside: avoid; }
 }
+
+/* Ranked action cards share one neutral treatment. */
+.rank-list { display: grid; gap: 12px; padding: 0; margin: 16px 0 24px; list-style: none; }
+.rank-panel blockquote { margin: 14px 0 22px; padding: 12px 16px; border-inline-start: 3px solid var(--gold); background: #17100bdf; color: #fff1d5; }
+.rank-panel blockquote p { margin: 4px 0 0; }
+.rank-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; scroll-margin-block: 12px 108px; }
+.rank-number { grid-column: 1 / -1; margin-block-end: 3px; font-size: .88rem; font-weight: 700; }
+.rank-card { display: flex; min-width: 0; align-items: stretch; border-radius: 8px; color: #302016; background: #edd39f url('./img/youhishi.jpg') center / cover; border: 1px solid #a8814b; }
+.rank-card:has([aria-pressed="true"]) { outline: 2px solid #ffcf73; outline-offset: 2px; }
+.rank-select { flex: 1; min-width: 0; border: 0; border-radius: 0 8px 8px 0; padding: 10px; background: transparent; color: inherit; text-align: start; font-size: .95rem; line-height: 1.45; }
+.rank-grip { display: grid; place-items: center; flex: 0 0 34px; border-inline-end: 1px solid #aa824e; cursor: grab; user-select: none; font-size: 1.15rem; }
+.rank-place { min-height: 44px; padding-inline: 8px; font-size: .8rem; }
+.rank-dragging { opacity: .35; }
+.rank-floating {
+  position: fixed;
+  z-index: 9;
+  pointer-events: none;
+  outline: 2px solid #ffcf73;
+  box-shadow: 0 12px 28px #000a;
+  scale: 1.025;
+}
+@media (hover: hover) {
+  .rank-card:hover { border-color: #ffcf73; }
+}
+.rank-drop-target::after { content: ''; position: absolute; inset-inline: 0; height: 4px; border-radius: 4px; background: #ffd175; box-shadow: 0 0 7px #ab6f25; pointer-events: none; }
+.rank-drop-target[data-rank-edge="before"]::after { top: -6px; }
+.rank-drop-target[data-rank-edge="after"]::after { bottom: -6px; }
+@media (prefers-reduced-motion: no-preference) {
+  .rank-row > .rank-card { transition: transform 140ms ease-out; }
+  .rank-drop-target[data-rank-edge="before"] > .rank-card { transform: translateY(14px); }
+  .rank-drop-target[data-rank-edge="after"] > .rank-card { transform: translateY(-14px); }
+}
+.anchor-candidate-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr)); }
+
+.rank-card { user-select: none; }
+.rank-select { cursor: grab; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .typed-character {
+    animation: type-character 1ms calc(var(--character-index) * 32ms) steps(1, end) both;
+  }
+  .wait-for-dialogue > .choice {
+    animation: reveal-dialogue-card 200ms calc(var(--character-count) * 32ms + 100ms + var(--deal-delay, 0ms)) ease-out both;
+  }
+  .wait-for-dialogue > .choice:nth-child(2) { --deal-delay: 220ms; }
+  .wait-for-dialogue > .choice:nth-child(3) { --deal-delay: 440ms; }
+  .wait-for-dialogue > .choice:nth-child(4) { --deal-delay: 660ms; }
+}
+@keyframes type-character {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes reveal-dialogue-card {
+  from { visibility: hidden; opacity: 0; translate: 0 7px; }
+  to { visibility: visible; opacity: 1; translate: 0 0; }
+}
+
+.rank-scene-intro .refrem p:first-of-type { font-size: clamp(1.3rem, 4vw, 1.8rem); font-weight: 700; line-height: 1.4; margin-block-end: 10px; }
