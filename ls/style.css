@@ -1013,3 +1013,12 @@ body.theme-business :is(.workshop-step) { box-shadow: 0 4px 12px rgba(36,76,118,
   .result-body .tag { padding: 2px 5px; font-size: 8pt; }
   .declaration, .result-card, .final-reflection-card, .color-score-row, .colors-disclaimer { page-break-inside: avoid !important; break-inside: avoid-page !important; }
 }
+
+.transfer-dialog { width: min(540px, calc(100% - 28px)); padding: 20px; border: 1px solid #e6c280; border-radius: 10px; background: #18120d; color: #fff4de; }
+.transfer-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.transfer-dialog h2 { margin-top: 0; }
+.transfer-dialog input { display: block; width: 100%; padding: 8px; border: 1px solid #ae9262; border-radius: 5px; color: #25384d; background: #fff; font: inherit; }
+.transfer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+body.theme-business .transfer-dialog { background: #fff; border-color: #a4b7cc; color: #24374b; }
+@media screen and (min-width: 761px) { .result-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media print { .transfer-dialog { display: none; } }

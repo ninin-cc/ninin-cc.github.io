@@ -63,9 +63,9 @@
   const app = document.querySelector('#app');
   const siteFooter = document.querySelector('.site-footer');
 
-  function loadState() {
+  function loadState(transferData) {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+      const saved = transferData ?? JSON.parse(localStorage.getItem(STORE_KEY));
       if (!saved?.answers) return defaultState();
       const restored = { ...defaultState(), ...saved, answers: { ...defaultState().answers, ...saved.answers } };
       restored.uiTheme = saved.uiTheme === 'business' ? 'business' : 'story';
@@ -366,10 +366,11 @@
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   }
 
-  function externalBrowserUrl(browser) {
+  function externalBrowserUrl(browser, token) {
     const current = new URL(window.location.href);
     const scheme = current.protocol === 'http:' ? 'http' : 'https';
-    const address = `${current.host}${current.pathname}${current.search}`;
+    if (token && /^[A-Za-z0-9_-]{1,30000}$/.test(token)) current.hash = transferPrefix + token;
+    const address = `${current.host}${current.pathname}${current.search}${current.hash}`;
     const isAndroid = /Android/i.test(navigator.userAgent || '');
     const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
 
@@ -386,7 +387,7 @@
     return current.href;
   }
 
-  function setupExternalBrowserPrompt() {
+  function setupExternalBrowserPrompt(token) {
     if (!isInAppBrowser()) return;
     const prompt = document.createElement('aside');
     prompt.className = 'external-browser-prompt';
@@ -405,7 +406,7 @@
         return;
       }
       const button = event.target.closest('[data-external-browser]');
-      if (button) window.location.href = externalBrowserUrl(button.dataset.externalBrowser);
+      if (button) window.location.href = externalBrowserUrl(button.dataset.externalBrowser, token);
     });
     document.body.appendChild(prompt);
   }
@@ -644,7 +645,7 @@
       <div class="welcome-bottom">
         ${state.migrationNotice ? `<p class="migration-notice" role="status">${esc(state.migrationNotice)}</p>` : ''}
         <button class="primary" data-action="start">はじめる</button>
-        ${hasProgress ? '<button class="ghost welcome-restart" data-action="resume">続きから始める</button>' : ''}
+        ${hasProgress ? '<button class="ghost welcome-restart" data-action="resume">続きから始める</button><button class="ghost welcome-restart" data-action="save-url">URLで保存する</button>' : ''}
         <button class="skip-guide" data-action="skip-guide">二度目なので説明なしで始める</button>
         <button class="workshop-button" data-action="workshop-open">このアプリをワークで使う場合の注意と使い方</button>
         <button class="theory-button" data-action="theory-open">このワークの理論的背景</button>
@@ -958,7 +959,7 @@
       'これは、あなたがどんなリーダーであるかを決めるものではありません。\n\nあなたが今、どのムレのために、どのようなリーダーシップを発揮したいのかを、自分自身で見つけるためのワークです。\n\nムレをより良い状態にしたいと考え、そのために働きかけること。そこから、あなたのリーダーシップは始まります。'
     );
     app.innerHTML = `${topbar(100, 'COMPLETE')}<main class="panel result">
-      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1>${renderDeclaration(colorResult)}${renderLeadershipColors(colorResult, context)}<div class="result-actions"><button class="primary" data-action="save-image">画像で保存</button><button class="secondary" data-action="copy">結果をコピー</button><button class="secondary result-print" data-action="print">PDF保存</button></div><p class="result-mobile-hint">画像を開いて保存できます。スクリーンショットにも使えます。</p></section>
+      <section class="result-head"><p class="result-kicker">YOUR LEADERSHIP</p><h1>私のリーダーシップ</h1>${renderDeclaration(colorResult)}${renderLeadershipColors(colorResult, context)}<div class="result-actions"><button class="primary" data-action="save-image">画像で保存</button><button class="secondary" data-action="copy">結果をコピー</button><button class="secondary" data-action="save-url">URLで保存する</button><button class="secondary result-print" data-action="print">PDF保存</button></div><p class="result-mobile-hint">画像を開いて保存できます。スクリーンショットにも使えます。</p></section>
       <section class="result-body">
         <div class="result-reflection">
           ${dialogue('refrem', reflectionLead)}
@@ -1186,6 +1187,92 @@
     saveState();
     recordHistory('push');
     render();
+  }
+
+  const transferPrefix = '#ls-save=';
+  function readTransfer(token) {
+    if (!/^[A-Za-z0-9_-]{1,30000}$/.test(token)) throw new Error('Invalid transfer');
+    const bytes = Uint8Array.from(atob(token.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0));
+    const { version, data } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    const defaults = defaultState();
+    if (version !== 1 || data?.schemaVersion !== defaults.schemaVersion || !data.answers ||
+        !Number.isInteger(data.resumePage) || data.resumePage < 1 || data.resumePage > 20) {
+      throw new Error('Invalid transfer data');
+    }
+    const answers = {};
+    for (const [key, value] of Object.entries(defaults.answers)) {
+      const saved = data.answers[key];
+      if (Array.isArray(value)) {
+        if (!Array.isArray(saved) || saved.length > 6 ||
+            !saved.every(item => typeof item === 'string' && item.length <= 200)) throw new Error('Invalid answers');
+        answers[key] = key === 'conflicts' ? saved : [...new Set(saved)];
+      } else if (typeof value === 'string') {
+        const limit = key === 'customDeclaration' ? 800 : 200;
+        if (typeof saved !== 'string' || saved.length > limit) throw new Error('Invalid answer');
+        answers[key] = saved;
+      }
+    }
+    answers.otherTexts = Object.fromEntries(['directGroup', 'groupFirst', 'groupFinal']
+      .filter(key => typeof data.answers.otherTexts?.[key] === 'string')
+      .map(key => [key, data.answers.otherTexts[key].slice(0, 80)]));
+    if (answers.firstStep && !DATA.firstSteps.includes(answers.firstStep)) throw new Error('Invalid first step');
+    return loadState({ ...defaults, answers, uiTheme: data.uiTheme, page: data.resumePage,
+      reviewingFromResult: data.reviewingFromResult === true });
+  }
+
+  function importTransfer(token) {
+    let incoming;
+    try { incoming = readTransfer(token); }
+    catch { return '保存用URLを読み込めませんでした。URL全体をコピーして開いてください。'; }
+    if ((state.resumePage || state.page) && !window.confirm('このブラウザの保存済み回答を、URLの回答で上書きしますか？')) return '';
+    state = incoming;
+    const next = firstIncompletePage() ?? 20;
+    state.page = Math.min(state.resumePage, next);
+    declarationEditing = false;
+    saveState();
+    return 'URLの回答を読み込みました。';
+  }
+
+  function saveTransferURL() {
+    const bytes = new TextEncoder().encode(JSON.stringify({
+      version: 1,
+      data: { schemaVersion: state.schemaVersion, uiTheme: state.uiTheme, answers: state.answers,
+        resumePage: state.page || state.resumePage, reviewingFromResult: state.reviewingFromResult }
+    }));
+    const token = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''))
+      .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+    const current = new URL(location.href);
+    const url = ['http:', 'https:'].includes(current.protocol) ? current : new URL('https://ninin-cc.github.io/ls/');
+    url.searchParams.delete('mode');
+    url.hash = transferPrefix + token;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'transfer-dialog';
+    dialog.setAttribute('aria-labelledby', 'transfer-title');
+    dialog.innerHTML = `<h2 id="transfer-title">URLで保存する</h2>
+      <p>このURLをコピーし、別の端末やブラウザで開いてください。URLには回答と宣言文が含まれます。ご自身で保管してください。</p>
+      <label for="transfer-url">保存用URL</label>
+      <input id="transfer-url" type="text" readonly spellcheck="false">
+      <p class="transfer-status" role="status"></p>
+      <form method="dialog" class="transfer-actions">
+        <button type="button" class="primary">URLをコピー</button>
+        <button class="ghost">閉じる</button>
+      </form>`;
+    const input = dialog.querySelector('input');
+    input.value = url.href;
+    dialog.querySelector('.primary').addEventListener('click', async () => {
+      const status = dialog.querySelector('.transfer-status');
+      try {
+        await navigator.clipboard.writeText(input.value);
+        status.textContent = '保存用URLをコピーしました。';
+      } catch {
+        input.focus();
+        input.select();
+        status.textContent = '選択したURLをコピーしてください。';
+      }
+    });
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
   }
 
   async function copyResult() {
@@ -1481,6 +1568,7 @@
     else if (action === 'declaration-cancel') { declarationEditing = false; render({ preserveScroll: true }); }
     else if (action === 'save-image') saveResultImage();
     else if (action === 'copy') copyResult();
+    else if (action === 'save-url') saveTransferURL();
     else if (action === 'copy-reflection') copyReflectionQuestions();
     else if (action === 'print') {
       const now = new Date();
@@ -1505,8 +1593,21 @@
 
   document.body.classList.toggle('image-preview-device', isImagePreviewDevice());
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-  setupExternalBrowserPrompt();
+  const initialToken = window.lsTransferToken;
+  delete window.lsTransferToken;
+  setupExternalBrowserPrompt(initialToken);
+  const message = initialToken === undefined ? '' : importTransfer(initialToken);
   if (hasRequestedTheme) saveState();
   recordHistory('replace');
   render();
+  if (message) showToast(message);
+  window.addEventListener('hashchange', () => {
+    if (!location.hash.startsWith(transferPrefix)) return;
+    const token = location.hash.slice(transferPrefix.length);
+    history.replaceState(history.state, '', location.pathname + location.search);
+    const message = importTransfer(token);
+    recordHistory('replace');
+    render();
+    if (message) showToast(message);
+  });
 })();

@@ -9,14 +9,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Yomogi&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=url-save-1">
+  <script>
+    // Remove the private transfer payload before loading analytics.
+    if (location.hash.startsWith('#ls-save=')) {
+      window.lsTransferToken = location.hash.slice('#ls-save='.length);
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
+  </script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-Z1T35THNDV"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-    gtag('config', 'G-Z1T35THNDV');
+    gtag('config', 'G-Z1T35THNDV', { page_location: location.href.split('#')[0] });
   </script>
 </head>
 <body>
@@ -38,6 +45,6 @@
   <script src="./leadership-colors.js"></script>
   <script src="./theory.js"></script>
   <script src="./workshop.js"></script>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=url-save-1"></script>
 </body>
 </html>
