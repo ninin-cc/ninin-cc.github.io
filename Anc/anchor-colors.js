@@ -3,10 +3,10 @@
   const data = typeof module !== 'undefined' ? require('./questions.js') : window.ANC_DATA;
   const anchors = Object.keys(data.ANCHORS);
   const modes = [
-    { key: 'W', name: 'ワンダー', color: '#ED922E', desc: '自由・発見・挑戦' },
-    { key: 'K', name: 'キーパー', color: '#294B78', desc: '信念・理論・規律・使命' },
-    { key: 'N', name: 'ナーチャー', color: '#DC86A7', desc: '保護・調和・協調' },
-    { key: 'A', name: 'アダプター', color: '#65B9D8', desc: '洞察・順応・安心・安全' }
+    { key: 'W', name: 'ワンダー', concept: '発散', color: '#ED922E', desc: '自由・発見・挑戦' },
+    { key: 'K', name: 'キーパー', concept: '理合', color: '#294B78', desc: '信念・理論・規律' },
+    { key: 'N', name: 'ナーチャー', concept: '感応', color: '#DC86A7', desc: '保護・調和・協調' },
+    { key: 'A', name: 'アダプター', concept: '収束', color: '#65B9D8', desc: '洞察・順応・安心' }
   ];
   function shuffle(values, random = Math.random) {
     const result = [...values];

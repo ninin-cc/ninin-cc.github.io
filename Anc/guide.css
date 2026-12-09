@@ -23,3 +23,5 @@
   .guide-schedule { grid-template-columns: 1fr; gap: 2px; }
   .guide-schedule dd { margin-bottom: 9px; }
 }
+
+.guide-anchor-icon { vertical-align: middle; margin-inline-end: 4px; }

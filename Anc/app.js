@@ -156,9 +156,9 @@ const title = document.title;
 const key = 'ninin-career-anchor-v3';
 const modeGuideLabel = 'RIESM™の4モード';
 const modeGuidePath = '../riesm/index.html#term-modes';
-const modeExplanation = 'この4場面で、上の順位に置いたほど点が高くなります。各モードは最大12点です。';
+const modeExplanation = '今回のワークで、あなたが優先したことが下記のモードバランスに反映されています。';
 const resonancePrompt = 'この言葉を選んだのは、これまでのどんな経験を思い出したからですか？';
-const sceneReflection = '場面が変わると、一番上に置いた行動はどう変わりましたか？';
+const sceneReflection = 'この下にあるのは、おぬしがそれぞれの場面で選んだ言葉たちじゃ。\nどうじゃ？…場面が変わると、おぬしが最初に取りたい行動はどうなるのかのぉ？';
 const THEME_OPTIONS = [
   { key: 'parchment', label: 'Aに近い', description: '羊皮紙のような背景。' },
   { key: 'clear', label: 'どちらかと\nいえばA', description: '背景の酒場がよく見える透明。' },
@@ -216,7 +216,12 @@ function save() {
   catch { notify('このブラウザでは途中保存できません。画面を閉じずに進めてください。'); }
 }
 const candidates = () => COLORS.anchorResult(state.answers, state.tieOrder);
-const modeSceneKeys = () => [...state.plus, 'marketOpening', 'marketReview'];
+// Follow the town's story even when the two anchors were selected in reverse.
+const storyTimeline = ['EC', 'TF', 'GM', 'CH', 'AU', 'SE', 'LS', 'SV'];
+const modeSceneKeys = () => [
+  ...storyTimeline.filter(key => state.plus.includes(key)),
+  'marketOpening', 'marketReview'
+];
 const validChoice = value => Number.isInteger(value) && value >= 0 && value <= 3;
 const sceneIndex = () => page - 10;
 function sceneOrder() {
@@ -351,14 +356,10 @@ function top() {
     </div>
     <nav class="top-info-links" aria-label="ワークの案内">
       <a class="top-info-link" href="./guide.html#one-on-one">1on1活用ガイド</a>
-      ${button('about', '<span aria-hidden="true">📖</span> 心の錨の魔法とは？', 'top-info-link')}
+      ${button('anchor-guide', '<span aria-hidden="true">📖</span> 心の錨の魔法とは？', 'top-info-link')}
       ${button('talk', '<span aria-hidden="true">💬</span> ひとに話してみる', 'top-info-link')}
     </nav>
-    <dialog id="about-dialog" class="top-info-dialog" aria-labelledby="about-title">
-      <h2 id="about-title">心の錨の魔法とは？</h2>
-      ${dialogue('refrem', '『心の錨（キャリアアンカー）』とは、シャインという心理学の賢者がとなえた、働くうえで【どうしても譲れない価値観】のことじゃ。\n\n自分の錨を知っておけば、人生の航海で迷ったときにも、自分を見失わずに納得のいく選択ができるようになるぞよ。\n\nお主の心の奥底に眠る錨を探す……それがこの魔法じゃ！', { rubyAnchor: true })}
-      <form method="dialog"><button class="ghost">閉じる</button></form>
-    </dialog>
+    ${anchorGuide()}
     <dialog id="talk-dialog" class="top-info-dialog" aria-labelledby="talk-title">
       <h2 id="talk-title">酒場の片隅で</h2>
       ${dialogue('refrem', '働き方を考えて浮かんだ思いは、ひとに話してみると深まることもあるぞ。ゆっくり話せる場所を紹介しよう。')}
@@ -476,10 +477,13 @@ const rankLabels = ['まず、', '次に、', '加えて、', '最後に、'];
 function modeQuestion() {
   const key = modeSceneKeys()[sceneIndex()];
   const scene = DATA.MODE_SCENES[key];
+  const question = key === 'marketOpening' ? '初日を迎えた市で、おぬしは何を一番大切にしたいかの？'
+    : key === 'marketReview' ? 'これからも市を続けていくために、おぬしは何を一番大切にしたいかの？'
+    : 'この場面で、おぬしは何を一番大切にしたいかの？';
   return `<section class="panel rank-panel" aria-labelledby="ranking-title">
-    ${['EC', 'GM'].includes(key) ? `<div id="ranking-title" class="rank-scene-intro" tabindex="-1">${dialogue('refrem', scene.prompt + '\n\nこの場面で、おぬしは何を一番大切にしたいかの？', { examples: ['', ''] })}</div>`
-      : `<h1 id="ranking-title" tabindex="-1">${esc(scene.title)}</h1>
-        ${dialogue('refrem', scene.prompt + '\n\nこの場面で、おぬしは何をいちばん大切にしたいかの？ 大切にしたい行動ほど、上に置いてみるのじゃ。')}`}
+    <div id="ranking-title" class="rank-scene-intro" tabindex="-1">
+      ${dialogue('refrem', scene.prompt + '\n\n' + question, { examples: ['', '', ''] })}
+    </div>
     <div id="rank-instructions">${dialogue('haruka', 'あなたが「こうだ」と思う並び順にしてくださいね。')}</div>
     <ol class="rank-list" aria-describedby="rank-instructions">${sceneOrder().map((mode, index) => `
       <li class="rank-row" data-rank-row="${index}">
@@ -507,7 +511,12 @@ function resultData() {
     ...DATA.MODE_SCENES[key], ranking: state.modeScenes[key]
   }));
   const modes = COLORS.scoreModes(scenes.map(scene => scene.ranking));
-  return { ...scores, scenes, modes, declaration: state.declaration || generated };
+  const orderedAnchors = [...state.tieOrder].sort((a, b) => scores.ranks[a] - scores.ranks[b]);
+  const candidateNote = scores.candidates.length > 3
+    ? `上位3枠の境目が同点だったため、今回は${scores.candidates.length}つの錨が候補に挙がりました。`
+    : '';
+  return { ...scores, candidateNote, otherAnchors: orderedAnchors.filter(key => !scores.candidates.includes(key)),
+    scenes, modes, declaration: state.declaration || generated };
 }
 const safeUrl = value => {
   try { return ['https:', 'http:', 'file:'].includes(new URL(value, location.href).protocol) ? esc(value) : ''; }
@@ -520,64 +529,133 @@ function consultation() {
     ${c.profileText ? `<p>${esc(c.profileText)}</p>` : ''}
     ${c.profileUrl ? `<a href="${safeUrl(c.profileUrl)}">${esc(c.profileLinkLabel)}<span class="print-url">　${esc(c.profileUrl)}</span></a>` : ''}</section>`;
 }
+const anchorGuideDetails = {
+  "TF": [
+    "専門性を深められる仕事や、腕を磨いた成果が伝わる環境を思い浮かべてみてください。新しい役割に移るときも、自分の得意分野をどこで活かせるか、周囲と話し合う手がかりになります。",
+    "これまで「この分野なら自分に任せてほしい」と思えた仕事は何でしたか？"
+  ],
+  "GM": [
+    "チームの活動やプロジェクトで、人や時間、予算をどう組み合わせるかに関わる機会を探せます。役職がなくても、異なる意見をまとめ、全体の成果に責任を持つ経験から、自分が大切にしたいことが見えてきます。",
+    "人の力をつなぎ、一人では届かなかった成果を出せたのはどんなときでしたか？"
+  ],
+  "AU": [
+    "仕事を選ぶときは、勤務時間や場所に加えて、手順、優先順位、進めるペースをどの程度自分で決められるかも確かめてみてください。組織の中でも、役割や任され方によって裁量は変わります。",
+    "自分で決められると、仕事への納得感が特に増すのはどんな部分ですか？"
+  ],
+  "SE": [
+    "何が見通せると安心して力を出せるかを具体的にすると、選択肢を比べやすくなります。雇用や収入のほか、契約の条件、仕事の継続性、暮らしを支える制度も確認の手がかりになります。",
+    "安心して先の予定を立てるために、どんな条件が必要ですか？"
+  ],
+  "EC": [
+    "自分の案を形にして、使う人に届け、続けられる仕組みにするところにやりがいを感じることがあります。起業のほか、社内の新規事業や、既存の資源を組み合わせて新しいサービスをつくる場面にも表れます。",
+    "自分の発想から「これを世に出したい」と思ったものはありますか？"
+  ],
+  "SV": [
+    "今の仕事でも、「誰に、どんな良い変化を届けたいか」を言葉にすると、その仕事と自分が大切にする考えとのつながりが見えてきます。組織や案件を選ぶときには、自分が共感する目的を確かめる手がかりになります。",
+    "自分の仕事が誰かの役に立ったと実感したのは、どんなときでしたか？"
+  ],
+  "CH": [
+    "難題を解くこと、手ごわい相手と競うこと、届かなかった目標を越えることなど、どんな挑戦に心が動くかは人によって違います。今の仕事にも、自分が取り組みたい難しさを持つ課題があるかもしれません。",
+    "難しいからこそ取り組みたくなった仕事には、どんな特徴がありましたか？"
+  ],
+  "LS": [
+    "働く時間や場所、休暇の取り方などを手がかりに、家族、趣味、健康、自分の時間と仕事をどう組み合わせたいか考えます。暮らしの変化に合わせて、今の自分が守りたい条件を言葉にしてみてください。",
+    "仕事と暮らしが両立していると感じるのは、どんな一週間を過ごせたときですか？"
+  ]
+};
 function anchorGuide() {
-  const explanations = {
-    TF: '関心のある分野の知識や技を深めて、仕事に活かすことを大切にする錨じゃ。',
-    GM: '人それぞれの力をつなぎ、チームとして成果を出すことを大切にする錨じゃ。',
-    AU: '仕事の進め方を自分で考え、判断や工夫を反映できることを大切にする錨じゃ。',
-    SE: '収入や仕事、暮らしに見通しがあり、安心できる土台で働くことを大切にする錨じゃ。',
-    EC: '自分の発想を形にして、新しい仕組みや価値を生み出すことを大切にする錨じゃ。',
-    SV: '大切にしている考えを仕事に活かし、人や社会の役に立つことを重んじる錨じゃ。',
-    CH: '難しい課題に向き合い、工夫を重ねて乗り越えることを大切にする錨じゃ。',
-    LS: '仕事と、自分が大切にしたい暮らしを、納得できる形で両立することを大切にする錨じゃ。'
-  };
-  const list = `<dl>${COLORS.anchors.map(key =>
-    `<dt><b>${esc(DATA.ANCHORS[key].name)}</b></dt><dd>${esc(explanations[key])}</dd>`
-  ).join('')}</dl>`;
-  return `<dialog id="anchor-guide" class="top-info-dialog" aria-labelledby="anchor-guide-title">
+  return `<dialog id="anchor-guide" class="top-info-dialog anchor-guide-dialog" aria-labelledby="anchor-guide-title">
     <h2 id="anchor-guide-title">キャリアアンカーと8つの錨</h2>
-    ${dialogue('refrem', 'キャリアアンカーは、組織心理学者のエドガー・H・シャインが提唱した考え方じゃ。仕事の経験を重ねるうちに、「自分は何が得意か」「仕事に何を求めるか」「何を大切にしたいか」が見えてくる。それらが結びついて、働き方を選ぶときに手放したくない軸になる。その軸を、船をつなぎとめる錨にたとえたのじゃ。\n\nたとえば、次の仕事を選ぶとき、条件がどれほど魅力的でも「これだけは譲りたくない」と思うものは何かの？ そこに、お主の錨を知る手がかりがあるぞ。代表的な八つの錨を紹介しよう。', { rubyAnchor: true, examples: ['', list] })}
+    ${dialogue('refrem', 'キャリアアンカーは、アメリカの組織心理学者エドガー・シャインが提唱した考え方じゃ。働き方や生き方を選ぶとき、何かを手放さねばならないとしても、どうしても譲りたくないものがある。その軸を、荒波の中で船を支える錨にたとえたのじゃ。', { rubyAnchor: true })}
+    <h3>錨はどう見つかる？</h3>
+    <dl class="anchor-guide-elements">
+      <dt>能力</dt><dd>何が得意で、どんな力を活かしたいか。</dd>
+      <dt>動機</dt><dd>どんな仕事をしたいか。何にやりがいを感じるか。</dd>
+      <dt>価値観</dt><dd>選択を迫られたとき、何を譲りたくないか。</dd>
+    </dl>
+    <p>この3つが仕事の経験を通じて結びつき、自分の錨が見えてきます。就職・転職・異動・副業を考えるときに、候補が自分の大切にしたいことに合うかを確かめる手がかりになります。</p>
+    <p>上位の錨は、今の回答で優先した価値観です。下位の錨は、今回の選択では優先度が低かったものです。結果を実際の経験と照らし合わせ、仕事や暮らしが変わる節目に振り返ってみてください。</p>
+    <h3>8つの錨を詳しく見る</h3>
+    ${COLORS.anchors.map(key => {
+      const anchor = DATA.ANCHORS[key];
+      const [example, question] = anchorGuideDetails[key];
+      return `<details class="anchor-guide-item" data-anchor-detail="${key}">
+        <summary>${anchorPictogram(key)}<strong>${esc(anchor.name)}（${key}）</strong></summary>
+        <p><b>${esc(anchor.short)}</b></p>
+        <p>${esc(DATA.ANCHOR_DESCRIPTIONS[key].strength)}</p>
+        <h4>働き方を考える手がかり</h4><p>${esc(example)}</p>
+        <p class="anchor-guide-question">${esc(question)}</p>
+      </details>`;
+    }).join('')}
     <form method="dialog"><button class="ghost">閉じる</button></form>
   </dialog>`;
 }
-function candidateLabel(result, key) {
-  const tied = COLORS.anchors.filter(anchor => result.net[anchor] === result.net[key]).length > 1;
-  return `${tied ? '同率' : ''}${result.ranks[key]}位　${DATA.ANCHORS[key].name}（${result.net[key]}点）`;
+function openAnchorGuide(key) {
+  const guide = app.querySelector('#anchor-guide');
+  const items = [...guide.querySelectorAll('[data-anchor-detail]')];
+  const selected = items.find(item => item.dataset.anchorDetail === key);
+  for (const item of items) item.open = item === selected;
+  guide.showModal();
+  if (selected) {
+    selected.querySelector('summary').focus({ preventScroll: true });
+    guide.scrollTop = selected.getBoundingClientRect().top - guide.getBoundingClientRect().top + guide.scrollTop - 12;
+  } else {
+    guide.scrollTop = 0;
+  }
 }
+const anchorDetailButton = (key, kind = '') => `<button type="button" class="anchor-detail-link ${kind}" data-action="anchor-guide" data-anchor-key="${key}" aria-haspopup="dialog">${esc(DATA.ANCHORS[key].name)}</button>`;
+const anchorPictogram = key => `<img class="anchor-pictogram" src="./img/anchor-${key.toLowerCase()}.png" alt="" width="128" height="128">`;
+function candidateRank(result, key) {
+  const tied = COLORS.anchors.filter(anchor => result.net[anchor] === result.net[key]).length > 1;
+  return `${tied ? '同率' : ''}${result.ranks[key]}位`;
+}
+function candidateLabel(result, key) {
+  return `${candidateRank(result, key)}　${DATA.ANCHORS[key].name}`;
+}
+const visibleModeWidth = mode => 20 + mode.width * 0.8;
 function renderModeBars(modes) {
   return modes.map(mode => `<div>
-    <div class="mode-label"><b style="--mode-color:${mode.color}">${mode.name}(${mode.key})</b><span>${mode.desc}</span><strong>${mode.points} / 12点</strong></div>
-    <div class="track" aria-hidden="true"><i style="width:${mode.width}%;background:${mode.color}"></i></div>
+    <div class="mode-label"><b style="--mode-color:${mode.color}">${mode.concept}｜${mode.name}（${mode.key}）</b><span>${mode.desc}</span></div>
+    <div class="track" aria-hidden="true"><i style="width:${visibleModeWidth(mode)}%;background:${mode.color}"></i></div>
   </div>`).join('');
 }
 function result() {
   const r = resultData();
   return `<article class="panel report"><section class="report-summary">
-    <section class="card"><h1>私が選んだ2つの錨</h1>
-      ${state.plus.map(key => `<blockquote><strong>${esc(DATA.ANCHORS[key].name)}</strong><p>${esc(DATA.ANCHOR_STORY_REACTIONS[key].quote)}</p></blockquote>`).join('')}
-      <p>${resonancePrompt}</p>
-    </section>
-    <section class="anchor-candidates"><h2>回答から浮かんだ錨の候補</h2>
+    <section class="anchor-candidates"><h1>回答から浮かんだ錨の候補</h1>
       ${button('anchor-guide', 'キャリアアンカーとは？ 8つの錨を見る', 'top-info-link')}
-      <div class="anchor-candidate-cards" role="group" aria-label="アンカー候補のカード">
-      ${r.candidates.map(key => `<button type="button" class="card anchor-result-card" data-action="zoom-anchor" aria-pressed="false"><span class="anchor-result-title">${candidateLabel(r, key)}</span><span class="anchor-catch">「${esc(DATA.ANCHORS[key].short)}」</span><span>${esc(DATA.ANCHOR_DESCRIPTIONS[key].strength)}</span></button>`).join('')}
+      ${dialogue('refrem', 'ふむ……見えたぞ。ここに並ぶのは、お主の回答から浮かんだ錨の候補じゃ。', { rubyAnchor: true })}
+      ${r.candidateNote ? `<p>${esc(r.candidateNote)}</p>` : ''}
+      <div class="anchor-candidate-cards" role="group" aria-label="アンカー候補のカード" tabindex="0">
+      ${r.candidates.map(key => `<div class="card anchor-result-card">${anchorPictogram(key)}<span class="anchor-result-title"><span class="anchor-rank">${candidateRank(r, key)}</span>　${anchorDetailButton(key)}</span><span class="anchor-catch">「${esc(DATA.ANCHORS[key].short)}」</span><span>${esc(DATA.ANCHOR_DESCRIPTIONS[key].strength)}</span></div>`).join('')}
       </div>
+      ${r.otherAnchors.length ? `<h2 id="other-anchors-title">そのほかの錨</h2>
+      <ul class="anchor-other-cards" role="list" aria-labelledby="other-anchors-title" tabindex="0">
+        ${r.otherAnchors.map(key => `<li class="card">${anchorPictogram(key)}${anchorDetailButton(key, 'anchor-other-name')}<span class="anchor-other-short">${esc(DATA.ANCHORS[key].short)}</span><span class="anchor-other-rank">${candidateRank(r, key)}</span></li>`).join('')}
+      </ul>` : ''}
     </section>
     <section class="report-modes" aria-labelledby="report-mode-title">
-      <h2 id="report-mode-title">今回の4場面で、あなたが優先したこと</h2>
+      <h2 id="report-mode-title">今回のモードバランス</h2>
       <p>${modeExplanation} <a href="${modeGuidePath}" target="_blank" rel="noopener">${modeGuideLabel}</a></p>
       <div class="palette">${renderModeBars(r.modes)}</div>
+      ${dialogue('refrem', 'RIESM™の4モードは「ありのまま」のバランスの他、仕事の選択やリーダーシップを発揮する場面などでは変わるのじゃよ。おぬしは今回のバランスをどう感じるかの？')}
+      <p><a class="top-guide-action" href="../rm/index.html" target="_blank" rel="noopener"><strong>🌈 RIESM™mini</strong><span>普段の『ありのままのモードバランス』を観てみる</span><img class="mini-result-preview" src="./img/riesm-mini-results.png" width="1414" height="312" alt="ワンダー、キーパー、ナーチャー、アダプターの4つの結果画面例"></a></p>
     </section>
-    </section>
-    <section class="report-detail">
-    <section class="card"><h2>場面ごとの振り返り</h2>
-      ${r.scenes.map(scene => `<h3>◆ ${esc(scene.title)}</h3><ol>${scene.ranking.map(key => `<li>${esc(scene.options[key])}</li>`).join('')}</ol>`).join('')}
-    </section>
-    ${dialogue('refrem', sceneReflection)}
+    ${dialogue('haruka', 'あなたが共感した二つの言葉から文章にまとめてみました。しっくりくる言い方があったら、「自分の言葉に整える」で書き換えてみてくださいね。', { rubyAnchor: true })}
     <h2>私の心の錨</h2>
     <div class="parchment declaration">${esc(r.declaration)}</div>
     ${editing ? `<form id="declaration-editor"><label for="declaration">自分の言葉で書く</label><textarea id="declaration" maxlength="1000" required>${esc(r.declaration)}</textarea><div class="editor-actions"><button class="primary">保存する</button>${button('reset-edit', '元の文章に戻す', 'ghost')}${button('cancel-edit', 'キャンセル', 'ghost')}</div></form>` :
       button('edit', '自分の言葉に整える', 'ghost')}
+    <section class="card"><h2>私が選んだ2つの錨</h2>
+      ${state.plus.map(key => `<blockquote><strong>${anchorDetailButton(key)}</strong><p>${esc(DATA.ANCHOR_STORY_REACTIONS[key].quote)}</p></blockquote>`).join('')}
+      <p>${resonancePrompt}</p>
+    </section>
+    </section>
+    <section class="report-detail">
+    ${dialogue('refrem', sceneReflection)}
+    <section class="card"><h2>場面ごとの振り返り</h2>
+      ${r.scenes.map(scene => `<h3>◆ ${esc(scene.title)}</h3><ol class="scene-reflection-order" role="list">${scene.ranking.map((key, index) => `<li><strong>${rankLabels[index]}</strong> ${esc(scene.options[key])}</li>`).join('')}</ol>`).join('')}
+    </section>
     <div class="export-actions">${button('png', '画像で保存', 'primary')}${button('copy', '結果をコピー', 'ghost')}${button('print', 'PDF保存 / 印刷', 'ghost')}</div>
     ${consultation()}${siteFooter()}
     <div class="export-actions">${button('review', '回答を見直す', 'ghost')}${button('start', '最初からやり直す', 'ghost')}</div></section></article>
@@ -699,7 +777,10 @@ async function saveImage() {
     const wrapSection = lines => lines.flatMap(line => wrap(line, smallFont, available - 48));
     const candidateLines = wrapSection([
       '回答から浮かんだ錨の候補',
-      ...r.candidates.flatMap(key => [candidateLabel(r, key), DATA.ANCHOR_DESCRIPTIONS[key].strength])
+      ...(r.candidateNote ? [r.candidateNote] : []),
+      ...r.candidates.flatMap(key => [candidateLabel(r, key), DATA.ANCHOR_DESCRIPTIONS[key].strength]),
+      'そのほかの錨',
+      ...r.otherAnchors.flatMap(key => [candidateLabel(r, key), DATA.ANCHORS[key].short])
     ]);
     const candidateHeight = candidateLines.length * 34 + 40;
     const resonance = wrapSection([
@@ -708,14 +789,14 @@ async function saveImage() {
       resonancePrompt
     ]);
     const caution = wrapSection([
+      sceneReflection,
       '場面ごとの振り返り',
-      ...r.scenes.flatMap(scene => [`◆ ${scene.title}`, ...scene.ranking.map((key, j) => `${j + 1}番目　${scene.options[key]}`)]),
-      sceneReflection
+      ...r.scenes.flatMap(scene => [`◆ ${scene.title}`, ...scene.ranking.map((key, j) => `${rankLabels[j]}${scene.options[key]}`)])
     ]);
     const declarationHeight = declaration.length * 48 + 48;
     const resonanceHeight = resonance.length * 34 + 40;
     const cautionHeight = caution.length * 34 + 40;
-    const modeNotes = wrap('今回の4場面で、あなたが優先したこと\n' + modeExplanation, smallFont, available);
+    const modeNotes = wrap('今回のモードバランス\n' + modeExplanation, smallFont, available);
     canvas.width = width;
     canvas.height = 860 + candidateHeight + declarationHeight + resonanceHeight + cautionHeight + modeNotes.length * 34;
 
@@ -746,24 +827,24 @@ async function saveImage() {
     }
     drawText('RIESM™ CAREER ANCHOR', inset, 68, '700 23px "Noto Sans JP", sans-serif', '#f2cb80');
     let y = 110;
-    card(y, resonanceHeight, '#292016', '#a4824b');
-    resonance.forEach((line, i) => drawText(line, inset + 24, y + 20 + i * 34, smallFont, '#fff2d0'));
-    y += resonanceHeight + 38;
     card(y, candidateHeight, '#292016', '#a4824b');
     candidateLines.forEach((line, i) => drawText(line, inset + 24, y + 20 + i * 34, smallFont, '#fff2d0'));
     y += candidateHeight + 38;
     modeNotes.forEach(line => { drawText(line, inset, y, smallFont, '#e8dac5'); y += 34; });
     y += 12;
     for (const mode of r.modes) {
-      drawText(`${mode.name}(${mode.key}) ${mode.points} / 12点`, inset, y, anchorsFont, mode.color);
+      drawText(`${mode.concept}｜${mode.name}（${mode.key}）`, inset, y, anchorsFont, mode.color);
       drawText(mode.desc, inset + 390, y + 5, smallFont, '#e8dac5');
       ctx.fillStyle = '#403125';
       ctx.fillRect(inset, y + 40, available, 15);
       ctx.fillStyle = mode.color;
-      ctx.fillRect(inset, y + 40, available * mode.width / 100, 15);
+      ctx.fillRect(inset, y + 40, available * visibleModeWidth(mode) / 100, 15);
       y += 77;
     }
     y += 16;
+    card(y, resonanceHeight, '#292016', '#a4824b');
+    resonance.forEach((line, i) => drawText(line, inset + 24, y + 20 + i * 34, smallFont, '#fff2d0'));
+    y += resonanceHeight + 38;
     card(y, cautionHeight, '#1a130e', '#a4824b');
     caution.forEach((line, index) => drawText(line, inset + 24, y + 20 + 34 * index, smallFont, '#e8dac5'));
     y += cautionHeight + 24;
@@ -946,14 +1027,7 @@ app.addEventListener('click', event => {
   if (target.hasAttribute('data-scale-choice')) return chooseScale(target.dataset.scaleChoice);
   if (target.hasAttribute('data-choice')) return choose(target.dataset.choice);
   switch (target.dataset.action) {
-    case 'anchor-guide': app.querySelector('#anchor-guide')?.showModal(); break;
-    case 'zoom-anchor': {
-      const wasExpanded = target.getAttribute('aria-pressed') === 'true';
-      app.querySelector('.anchor-result-card[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
-      if (!wasExpanded) target.setAttribute('aria-pressed', 'true');
-      break;
-    }
-    case 'about': app.querySelector('#about-dialog')?.showModal(); break;
+    case 'anchor-guide': openAnchorGuide(target.dataset.anchorKey); break;
     case 'talk': app.querySelector('#talk-dialog')?.showModal(); break;
     case 'start':
     case 'skip-guide': {
