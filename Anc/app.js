@@ -376,6 +376,7 @@ function top() {
     <div class="top-start-menu">
       ${button('start', 'はじめる', 'primary')}
       ${button('resume', '続きから始める', 'top-resume', state.resume <= 0)}
+      ${state.resume > 0 ? button('save-url', 'URLで保存する', 'top-skip') : ''}
       ${button('skip-guide', '二度目なので説明なしで始める', 'ghost top-skip')}
       <a class="top-guide-action" href="./guide.html#workshop">このアプリをワークで使う場合の注意と使い方</a>
       <a class="top-guide-action" href="./guide.html#theory">このワークの理論的背景</a>
@@ -690,7 +691,7 @@ function result() {
     <section class="card"><h2>場面ごとの振り返り</h2>
       ${r.scenes.map(scene => `<h3>◆ ${esc(scene.title)}</h3><ol class="scene-reflection-order" role="list">${scene.ranking.map((key, index) => `<li><strong>${rankLabels[index]}</strong> ${esc(scene.options[key])}</li>`).join('')}</ol>`).join('')}
     </section>
-    <div class="export-actions">${button('png', '画像で保存', 'primary')}${button('copy', '結果をコピー', 'ghost')}${button('print', 'PDF保存 / 印刷', 'ghost')}</div>
+    <div class="export-actions">${button('png', '画像で保存', 'primary')}${button('copy', '結果をコピー', 'ghost')}${button('save-url', 'URLで保存する', 'ghost')}${button('print', 'PDF保存 / 印刷', 'ghost')}</div>
     ${consultation()}${siteFooter()}
     <div class="export-actions">${button('review', '回答を見直す', 'ghost')}${button('start', '最初からやり直す', 'ghost')}</div></section></article>
     ${anchorGuide()}${dock('結果')}`;
@@ -768,10 +769,103 @@ function print() {
   window.addEventListener('afterprint', () => { document.title = title; }, { once: true });
   window.print();
 }
+const transferPrefix = '#anc-save=';
+function encodeTransfer(value) {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''))
+    .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+function restoreTransfer(token) {
+  if (!/^[A-Za-z0-9_-]{1,24000}$/.test(token)) throw new Error('Invalid transfer');
+  const bytes = Uint8Array.from(atob(token.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0));
+  const { version, data } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  if (version !== 1 || !data || !Array.isArray(data.answers) || data.answers.length !== 8 ||
+      !Array.isArray(data.plus) || data.plus.length > 2 || new Set(data.plus).size !== data.plus.length ||
+      !data.plus.every(key => COLORS.anchors.includes(key)) || !COLORS.validRanking(data.initialModes) ||
+      !Array.isArray(data.tieOrder) || new Set(data.tieOrder).size !== COLORS.anchors.length ||
+      data.tieOrder.length !== COLORS.anchors.length || !data.tieOrder.every(key => COLORS.anchors.includes(key)) ||
+      typeof data.declaration !== 'string' || data.declaration.length > 1000 ||
+      !Number.isInteger(data.resume) || data.resume < 1 || data.resume > 14) throw new Error('Invalid transfer data');
+  const answers = data.answers.map((answer, index) => {
+    if (answer === null || (index < 4 && validChoice(answer))) return answer;
+    if (index < 4 || typeof answer !== 'object' ||
+        ![answer.keep, answer.drop].every(choice => choice === null || validChoice(choice)) ||
+        (answer.keep !== null && answer.keep === answer.drop)) throw new Error('Invalid transfer answer');
+    return { keep: answer.keep, drop: answer.drop };
+  });
+  const sceneKeys = [...COLORS.anchors, 'marketOpening', 'marketReview'];
+  const ranks = source => Object.fromEntries(sceneKeys
+    .filter(key => COLORS.validRanking(source?.[key]))
+    .map(key => [key, source[key]]));
+  const images = COLORS.anchors.map(key => data.storyImages?.[key]);
+  return {
+    ...fresh(),
+    presentation: data.presentation === 'normal' ? 'normal' : 'story',
+    uiTheme: THEME_KEYS.includes(data.uiTheme) ? data.uiTheme : 'clear',
+    answers, plus: data.plus, expandedAnchors: data.expandedAnchors === true,
+    modeScenes: ranks(data.modeScenes), drafts: ranks(data.drafts), initialModes: data.initialModes,
+    tieOrder: data.tieOrder, declaration: data.declaration, resume: data.resume,
+    storyImages: new Set(images).size === COLORS.anchors.length &&
+      images.every(image => Number.isInteger(image) && image >= 1 && image <= 8)
+      ? Object.fromEntries(COLORS.anchors.map((key, index) => [key, images[index]]))
+      : makeStoryImages()
+  };
+}
+function transferDialog() {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'top-info-dialog transfer-dialog';
+  dialog.setAttribute('aria-labelledby', 'transfer-title');
+  dialog.innerHTML = `<h2 id="transfer-title">URLで保存する</h2>
+    <p>このURLをコピーし、別の端末やブラウザで開いてください。URLには回答と宣言文が含まれます。ご自身で保管してください。</p>
+    <label for="transfer-url">保存用URL</label>
+    <input id="transfer-url" type="text" readonly spellcheck="false">
+    <p class="transfer-status" role="status"></p>
+    <form method="dialog" class="editor-actions">
+      <button type="button" class="primary">URLをコピー</button>
+      <button class="ghost">閉じる</button>
+    </form>`;
+  const url = new URL(window.location.href);
+  const destination = ['http:', 'https:'].includes(url.protocol) ? url : new URL('Anc/index.html', NININ_HOME_URL);
+  destination.searchParams.delete('openExternalBrowser');
+  destination.hash = transferPrefix + encodeTransfer({ version: 1, data: state });
+  const input = dialog.querySelector('input');
+  input.value = destination.href;
+  dialog.querySelector('.primary').addEventListener('click', async () => {
+    const status = dialog.querySelector('.transfer-status');
+    try {
+      await navigator.clipboard.writeText(input.value);
+      status.textContent = '保存用URLをコピーしました。';
+    } catch {
+      input.focus();
+      input.select();
+      status.textContent = '選択したURLをコピーしてください。';
+    }
+  });
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+function openInitialPage(token) {
+  if (token === undefined) { go(0, true); return; }
+  let imported;
+  try { imported = restoreTransfer(token); }
+  catch {
+    go(0, true);
+    notify('保存用URLを読み込めませんでした。URL全体をコピーして開いてください。');
+    return;
+  }
+  if ((state.resume > 0 || state.declaration) &&
+      !window.confirm('このブラウザの保存済み回答を、URLの回答で上書きしますか？')) {
+    go(0, true);
+    return;
+  }
+  state = imported;
+  go(state.resume, true);
+}
 async function copy() {
   const c = CONTACT_CONFIG;
   const body = app.querySelector('.report').innerText;
-  const text = [body.replace(/自分の言葉に整える|画像で保存|結果をコピー|PDF保存 \/ 印刷|回答を見直す|最初からやり直す/g, ''), c.consultationUrl, c.profileUrl].filter(Boolean).join('\n');
+  const text = [body.replace(/自分の言葉に整える|画像で保存|結果をコピー|URLで保存する|PDF保存 \/ 印刷|回答を見直す|最初からやり直す/g, ''), c.consultationUrl, c.profileUrl].filter(Boolean).join('\n');
   try { await navigator.clipboard.writeText(text); notify('結果をコピーしました。'); }
   catch {
     const area = document.createElement('textarea');
@@ -1130,15 +1224,17 @@ app.addEventListener('click', event => {
     case 'reset-edit': state.declaration = ''; editing = false; save(); render(); break;
     case 'print': print(); break;
     case 'copy': copy(); break;
+    case 'save-url': transferDialog(); break;
     case 'png': saveImage(); break;
   }
 });
-function setupExternalBrowserPrompt() {
+function setupExternalBrowserPrompt(token) {
   const ua = navigator.userAgent || '';
   if (!/\bLine(?:\/|$)|Instagram|FBAN|FBAV|Twitter|\bX\/|MicroMessenger|TikTok|BytedanceWebview|GSA\/|Snapchat|Pinterest/i.test(ua)) return;
 
   const current = new URL(window.location.href);
   if (!['http:', 'https:'].includes(current.protocol)) return;
+  if (token && /^[A-Za-z0-9_-]{1,24000}$/.test(token)) current.hash = transferPrefix + token;
   const android = /Android/i.test(ua);
   const ios = /iPhone|iPad|iPod/i.test(ua) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1171,6 +1267,14 @@ function setupExternalBrowserPrompt() {
   prompt.querySelector('.external-browser-close').addEventListener('click', () => prompt.remove());
   document.body.prepend(prompt);
 }
-setupExternalBrowserPrompt();
-go(0, true);
+const initialTransfer = window.ancTransferToken;
+delete window.ancTransferToken;
+setupExternalBrowserPrompt(initialTransfer);
+openInitialPage(initialTransfer);
+window.addEventListener('hashchange', () => {
+  if (!location.hash.startsWith(transferPrefix)) return;
+  const token = location.hash.slice(transferPrefix.length);
+  history.replaceState(history.state, '', location.pathname + location.search);
+  openInitialPage(token);
+});
 }

@@ -636,3 +636,6 @@ body[data-theme="normal"] .card-choices .card-badge { background: #31577f; color
   body[data-theme="normal"] .report-summary > .standard-guidance.haruka { break-before: page; }
   body[data-theme="normal"] .report-modes .top-guide-action { background: #eff4f9; border-color: #a4b7cc; color: #24374b; }
 }
+
+.transfer-dialog input { display: block; width: 100%; padding: 8px; border: 1px solid var(--gold); border-radius: 5px; font: inherit; }
+@media print { .transfer-dialog { display: none; } }
