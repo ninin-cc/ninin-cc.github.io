@@ -59,7 +59,7 @@ button:disabled { cursor: default; opacity: .45; }
 .panel::after { content: ""; position: absolute; top: 0; left: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%) rotate(45deg); border: 2px solid var(--gold); background: radial-gradient(#f1a24e 0 24%, #160e08 28%); box-shadow: 0 0 12px #f1a24544; pointer-events: none; }
 .hero { position: relative; min-height: clamp(260px, 48vw, 415px); display: grid; align-content: end; text-align: center; padding: 22px 10px; margin-bottom: 30px; border: 1px solid var(--gold); border-radius: 7px; background: linear-gradient(0deg, #130a04 0%, #130a0488 45%, #130a0422 90%), var(--hero-image) center / cover; text-shadow: 2px 2px 4px #000; }
 .hero h1 { font-size: clamp(2rem, 7vw, 3.7rem); margin: 0; }
-.hero > p:last-child { font: 700 clamp(.9rem, 3.7vw, 1.5rem)/1.5 var(--heading); color: var(--gold); margin-bottom: 0; }
+.hero > p:last-of-type { font: 700 clamp(.9rem, 3.7vw, 1.5rem)/1.5 var(--heading); color: var(--gold); margin-bottom: 0; }
 .eyebrow { color: var(--gold); font-weight: 700; letter-spacing: .1em; }
 .dialogue { display: flex; gap: 13px; align-items: start; margin: 20px 0; }
 .dialogue.haruka { flex-direction: row-reverse; }
@@ -572,3 +572,67 @@ body[data-theme="parchment"] .panel::after { background: radial-gradient(#f1a24e
 .external-browser-close { position: absolute; top: 5px; right: 7px; width: 34px; height: 34px; border: 0; background: transparent; color: #d7cbb8; font-size: 1.35rem; cursor: pointer; }
 .external-browser-actions a { display: grid; place-items: center; text-decoration: none; }
 @media print { .external-browser-prompt { display: none !important; } }
+
+.presentation-toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.presentation-toolbar button { padding: 5px 12px; font-size: .86rem; }
+.hero .presentation-toolbar, .theme-picker .presentation-toolbar { margin: 8px 0 0; }
+.dock .presentation-toolbar { position: absolute; inset-inline-end: 0; inset-block-end: calc(100% + 5px); margin: 0; }
+:is(.dock, .theme-picker) .presentation-toolbar button { min-height: 36px; padding: 3px 8px; font-size: .72rem; white-space: nowrap; }
+.standard-guidance { margin-block: 10px 16px; }
+.standard-guidance p { white-space: pre-line; }
+.card-question .standard-guidance p { min-block-size: 2lh; font-weight: 700; }
+.rank-scene-intro .standard-guidance p:first-child { font-size: clamp(1.2rem, 3vw, 1.7rem); font-weight: 700; }
+
+body[data-theme="normal"] {
+  --heading: var(--body);
+  --text: #24374b;
+  --ink: #24374b;
+  --surface: #f2f5f8;
+  --panel-bg: #fff;
+  --panel-text: #24374b;
+  --panel-border: #c5d0dc;
+  --paper: #fff;
+  --gold: #284d73;
+  --accent: #2863a0;
+}
+body[data-theme="normal"] .panel::after { content: none; }
+body[data-theme="normal"] :is(.card, .parchment, .choice, .rank-card, .example-card) { background: #fff; color: var(--ink); border-color: #a9bad0; box-shadow: none; }
+body[data-theme="normal"] .anchor-guide-item .anchor-pictogram { background: #edf2f8; }
+body[data-theme="normal"] :is(.anchor-guide-elements dt, .anchor-guide-question, .anchor-rank, .anchor-other-rank) { color: #395e84; }
+body[data-theme="normal"] .story-portrait { border-color: #c5d0dc; background: #f0f5fa; }
+body[data-theme="normal"] .story-portrait .anchor-pictogram { width: 65%; height: 65%; margin: 17.5%; object-fit: contain; }
+body[data-theme="normal"] .story-portrait b { color: #fff; background: #1f4b7d66; }
+body[data-theme="normal"] .card-choices .choice:is([data-card-role="手に取る"],[data-card-role="手放す"]) { background-image: none; }
+body[data-theme="normal"] :is([data-card-role="手に取る"],[data-mark="手に取る"]) { background-color: #e6f0fc; border-color: #376da3; }
+body[data-theme="normal"] :is([data-card-role="手放す"],[data-mark="手放す"]) { background-color: #e8edf2; border-color: #617087; }
+body[data-theme="normal"] .card-choices .choice::before,
+body[data-theme="normal"] .card-choices .choice::after { content: none; }
+body[data-theme="normal"] .card-choices .card-badge { background: #31577f; color: #fff; }
+
+@media screen {
+  body[data-theme="normal"] .panel { box-shadow: 0 8px 28px #152d4514; }
+  body[data-theme="normal"] .hero { min-height: 0; background: #e8eff7; padding: 28px 14px; text-shadow: none; border-color: #c5d0dc; }
+  body[data-theme="normal"] .hero-marks { display: none; }
+  body[data-theme="normal"] :is(.ghost, .top-skip, .top-guide-action, .dock, .top-info-dialog, .report-modes) {
+    background: #f0f5fb; color: var(--text); border-color: #a4b7cc; box-shadow: none;
+  }
+  body[data-theme="normal"] .primary { background: #204a75; color: #fff; border-color: #204a75; }
+  body[data-theme="normal"] .primary:hover { background: #2b5d8e; }
+  body[data-theme="normal"] .top-info-link { color: #254e79; text-shadow: none; }
+  body[data-theme="normal"] :is(.question-choice, .question-answer) { background: #f2f6fb; border-color: #adc1d4; color: var(--text); }
+  body[data-theme="normal"] .question-label { background: #224a72; color: #fff; }
+  body[data-theme="normal"] .scale-button { grid-template-rows: auto; min-height: 56px; padding: 6px 3px; color: #324e6b; }
+  body[data-theme="normal"] .scale-button:is(:hover, [aria-pressed="true"]) { color: #163c67; background: #dce9f7; }
+  body[data-theme="normal"] .scale-symbols,
+  body[data-theme="normal"] .scale-button::before { display: none; }
+  body[data-theme="normal"] .rank-floating { box-shadow: 0 12px 28px #152d4550; outline-color: #2863a0; }
+  body[data-theme="normal"] .mode-label b { color: color-mix(in srgb, var(--mode-color) 52%, #162e47); }
+  body[data-theme="normal"] :focus-visible { outline-color: #2863a0; }
+  body[data-theme="normal"] .rank-drop-target::after { background: #2863a0; box-shadow: none; }
+  body[data-theme="normal"] .rank-card:has([aria-pressed="true"]) { outline-color: #2863a0; }
+}
+@media print {
+  .presentation-toolbar { display: none; }
+  body[data-theme="normal"] .report-summary > .standard-guidance.haruka { break-before: page; }
+  body[data-theme="normal"] .report-modes .top-guide-action { background: #eff4f9; border-color: #a4b7cc; color: #24374b; }
+}
