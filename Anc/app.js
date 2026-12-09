@@ -1095,11 +1095,44 @@ app.addEventListener('click', event => {
     case 'png': saveImage(); break;
   }
 });
-if (/Line/i.test(navigator.userAgent)) {
+function setupExternalBrowserPrompt() {
+  const ua = navigator.userAgent || '';
+  if (!/\bLine(?:\/|$)|Instagram|FBAN|FBAV|Twitter|\bX\/|MicroMessenger|TikTok|BytedanceWebview|GSA\/|Snapchat|Pinterest/i.test(ua)) return;
+
+  const current = new URL(window.location.href);
+  if (!['http:', 'https:'].includes(current.protocol)) return;
+  const android = /Android/i.test(ua);
+  const ios = /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const scheme = current.protocol.slice(0, -1);
+  const address = current.host + current.pathname + current.search + current.hash;
+
   const prompt = document.createElement('aside');
-  prompt.className = 'browser-note';
-  prompt.textContent = 'LINEで開いている場合は、メニューから「ブラウザで開く」を選ぶと、結果を保存しやすくなります。';
+  prompt.className = 'external-browser-prompt';
+  prompt.setAttribute('aria-label', '端末のブラウザで開く');
+  prompt.innerHTML = `<button class="external-browser-close" type="button" aria-label="案内を閉じる">×</button>
+    <strong>端末のブラウザで開いてください</strong>
+    <p>回答を始める前に、端末のブラウザで開くと、あとから同じブラウザで続きを進められます。</p>
+    ${android || ios ? `<div class="external-browser-actions">
+      <a data-external-browser="chrome">Chromeで開く</a>
+      <a data-external-browser="edge">Edgeで開く</a>
+    </div>` : ''}
+    <small>ボタンで開けない場合は、アプリのメニューから「ブラウザで開く」を選んでください。</small>`;
+
+  for (const link of prompt.querySelectorAll('[data-external-browser]')) {
+    const edge = link.dataset.externalBrowser === 'edge';
+    if (android) {
+      const packageName = edge ? 'com.microsoft.emmx' : 'com.android.chrome';
+      link.href = `intent://${address}#Intent;scheme=${scheme};package=${packageName};S.browser_fallback_url=${encodeURIComponent(current.href)};end`;
+    } else {
+      const browserScheme = edge ? `microsoft-edge-${scheme}` : scheme === 'https' ? 'googlechromes' : 'googlechrome';
+      link.href = `${browserScheme}://${address}`;
+    }
+  }
+
+  prompt.querySelector('.external-browser-close').addEventListener('click', () => prompt.remove());
   document.body.prepend(prompt);
 }
+setupExternalBrowserPrompt();
 go(0, true);
 }

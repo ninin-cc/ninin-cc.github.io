@@ -561,3 +561,14 @@ body[data-theme="parchment"] .panel::after { background: radial-gradient(#f1a24e
     margin-bottom: 1pt;
   }
 }
+
+.external-browser-prompt { position: fixed; left: 50%; top: max(10px, env(safe-area-inset-top)); z-index: 40; width: min(calc(100% - 24px), 520px); padding: 18px 18px 15px; transform: translateX(-50%); border: 2px solid #e6c280; border-radius: 8px; background: rgba(8,7,6,.97); color: #f6efe2; box-shadow: 0 16px 44px rgba(0,0,0,.72); font-family: "Noto Sans JP", sans-serif; text-align: center; }
+.external-browser-prompt strong { display: block; padding-right: 20px; color: #ffe49d; font-family: "DotGothic16", sans-serif; font-size: 1rem; }
+.external-browser-prompt p { margin: 10px 0 13px; font-size: .86rem; line-height: 1.7; }
+.external-browser-prompt small { display: block; margin-top: 11px; color: #bfb5a6; font-size: .72rem; line-height: 1.6; }
+.external-browser-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.external-browser-actions a { min-height: 44px; border: 1px solid #e6c280; border-radius: 5px; background: #51370e; color: #fff8df; font-weight: 700; cursor: pointer; }
+.external-browser-actions a:last-child { border-color: #f28b32; background: #6b3512; }
+.external-browser-close { position: absolute; top: 5px; right: 7px; width: 34px; height: 34px; border: 0; background: transparent; color: #d7cbb8; font-size: 1.35rem; cursor: pointer; }
+.external-browser-actions a { display: grid; place-items: center; text-decoration: none; }
+@media print { .external-browser-prompt { display: none !important; } }
