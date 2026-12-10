@@ -31,7 +31,7 @@ function getReferralRequestValue() {
     params.get('code') ||
     params.get('ref') ||
     params.get('amb') ||
-    Array.from(params.keys()).find(name => name !== 'openExternalBrowser' && name !== 'mode') ||
+    Array.from(params.keys()).find(name => !['openExternalBrowser', 'mode', 'm', 'c'].includes(name)) ||
     window.location.hash;
 }
 
@@ -826,7 +826,7 @@ function transferDialog() {
     </form>`;
   const url = new URL(window.location.href);
   const destination = ['http:', 'https:'].includes(url.protocol) ? url : new URL('Anc/index.html', NININ_HOME_URL);
-  destination.searchParams.delete('openExternalBrowser');
+  for (const parameter of ['openExternalBrowser', 'm', 'c']) destination.searchParams.delete(parameter);
   destination.hash = transferPrefix + encodeTransfer({ version: 1, data: state });
   const input = dialog.querySelector('input');
   input.value = destination.href;
@@ -1269,6 +1269,11 @@ function setupExternalBrowserPrompt(token) {
 }
 const initialTransfer = window.ancTransferToken;
 delete window.ancTransferToken;
+const startupParams = new URLSearchParams(window.location.search);
+if (initialTransfer === undefined && startupParams.has('m') !== startupParams.has('c')) {
+  state.presentation = startupParams.has('m') ? 'story' : 'normal';
+  save();
+}
 setupExternalBrowserPrompt(initialTransfer);
 openInitialPage(initialTransfer);
 window.addEventListener('hashchange', () => {
