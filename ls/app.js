@@ -57,7 +57,10 @@
   });
 
   let state = loadState();
-  const requestedTheme = new URLSearchParams(window.location.search).get('mode');
+  const query = new URLSearchParams(window.location.search);
+  const storyAlias = query.has('m');
+  const normalAlias = query.has('c');
+  const requestedTheme = storyAlias === normalAlias ? query.get('mode') : storyAlias ? 'story' : 'business';
   const hasRequestedTheme = requestedTheme === 'business' || requestedTheme === 'story';
   if (hasRequestedTheme) state.uiTheme = requestedTheme;
   const app = document.querySelector('#app');
@@ -1243,7 +1246,7 @@
       .replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
     const current = new URL(location.href);
     const url = ['http:', 'https:'].includes(current.protocol) ? current : new URL('https://ninin-cc.github.io/ls/');
-    url.searchParams.delete('mode');
+    for (const parameter of ['mode', 'm', 'c']) url.searchParams.delete(parameter);
     url.hash = transferPrefix + token;
     const dialog = document.createElement('dialog');
     dialog.className = 'transfer-dialog';
