@@ -137,6 +137,9 @@ const RIESM_MINI_QR_DATA_URL = (() => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="33" height="33" viewBox="0 0 33 33" shape-rendering="crispEdges"><rect width="33" height="33" fill="#fff"/><g fill="#36454F">${modules}</g></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 })();
+const MINI_MODE_CARD_AXIS_MIN = -10;
+const MINI_MODE_CARD_AXIS_MAX = 40;
+const miniModeCardPosition = value => (value - MINI_MODE_CARD_AXIS_MIN) / (MINI_MODE_CARD_AXIS_MAX - MINI_MODE_CARD_AXIS_MIN) * 100;
 function buildMiniModeCardRows(scores = {}, orderMode = 'score') {
   const sourceOrder = ['W', 'K', 'N', 'A'];
   const rows = sourceOrder.map((type, sourceIndex) => ({
@@ -148,8 +151,7 @@ function buildMiniModeCardRows(scores = {}, orderMode = 'score') {
   const total = rows.reduce((sum, row) => sum + row.raw, 0);
   const normalizedRows = rows.map(row => ({
     ...row,
-    scaleMaximum: 40,
-    percentage: total > 0 ? Math.min(40, Math.round(row.raw / total * 100)) : 0
+    percentage: total > 0 ? Math.min(MINI_MODE_CARD_AXIS_MAX, Math.round(row.raw / total * 100)) : 0
   }));
   return orderMode === 'fixed' ? normalizedRows : normalizedRows.sort((a, b) => b.raw - a.raw || a.sourceIndex - b.sourceIndex);
 }
@@ -162,7 +164,7 @@ function MiniModeBalanceCard({
   const rows = buildMiniModeCardRows(scores, orderMode);
   const displayed = rows.map(row => row.percentage);
   const average = displayed.length ? displayed.reduce((sum, value) => sum + value, 0) / displayed.length : 0;
-  const averagePosition = `${Math.max(0, Math.min(100, average / 40 * 100))}%`;
+  const averagePosition = `${miniModeCardPosition(average)}%`;
   const frame = MINI_MODE_CARD_META[frontType]?.frame || '#827B00';
   return /*#__PURE__*/React.createElement("div", {
     id: "riesm-mini-mode-card",
@@ -205,7 +207,7 @@ function MiniModeBalanceCard({
   }, /*#__PURE__*/React.createElement("div", {
     className: "riesm-mini-mode-card__bar",
     style: {
-      width: `${row.percentage / row.scaleMaximum * 100}%`,
+      width: `${miniModeCardPosition(row.percentage)}%`,
       background: row.type === 'K' ? 'linear-gradient(90deg, #183B5B, #3D67A4)' : row.color
     }
   }))))), /*#__PURE__*/React.createElement("div", {
